@@ -105,3 +105,12 @@ def test_picking_a_colour_per_controller(client, core):
     assert client.get("/api/drawing?shape=xb").json["follows"] is True
     state = client.get("/api/state", environ_base=LOCAL).json
     assert [c["name"] for c in state["palette"]["xb"]] == ["Black", "White", "Blue", "Dracula"]
+
+
+def test_events_say_hello_with_the_version(client, core):
+    from cryptopad import VERSION
+    response = client.get("/events", environ_base=LAN, buffered=False)
+    stream = iter(response.response)
+    first = next(stream).decode() + next(stream).decode()
+    assert "event: hello" in first and VERSION in first
+    response.close()

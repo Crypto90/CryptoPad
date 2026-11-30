@@ -243,6 +243,17 @@ export async function fetchDrawing(shape, look, tryToken = '') {
 /** Server-sent events with a fallback: (event name, data) for each. */
 export function listen(handlers) {
   const source = new EventSource('/events');
+  // After an update the server is a new version: this page reloads itself with it (OBS too)
+  let version = '';
+  source.addEventListener('hello', (e) => {
+    try {
+      const v = JSON.parse(e.data).version;
+      if (version && v !== version) location.reload();
+      version = v;
+    } catch (err) {
+      /* ignored */
+    }
+  });
   for (const [name, fn] of Object.entries(handlers)) {
     source.addEventListener(name, (e) => {
       try {

@@ -257,6 +257,7 @@ def create_app(core: Core) -> Flask:
         def stream():
             try:
                 yield "retry: 1500\n\n"
+                yield f"event: hello\ndata: {json.dumps({'version': VERSION})}\n\n"
                 yield f"event: pad\ndata: {json.dumps(core.shown_pad())}\n\n"
                 while not core.quit.is_set():
                     try:
