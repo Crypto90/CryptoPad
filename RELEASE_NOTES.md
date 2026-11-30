@@ -5,7 +5,8 @@ Windows, macOS and Linux, and from now on updates with one click.
 
 ### New
 
-- **Fourteen free colours** of the PS5 controller, for everybody, on the PS5, PS4 and Xbox controller.
+- **Free colours** for everybody, each controller in its own real colours: 14 of the PS5 controller,
+  5 of the PS4 one, 4 of the Xbox one. Pick one for each; Automatic draws the one you hold.
 - **ControlTogether's controller skins** in CryptoPad: one for each of ControlTogether's stream looks,
   a new one every Monday (next Monday's teased), plus classics and our own. They arrive by
   themselves, with no CryptoPad update. Try one on before you buy it.
@@ -28,7 +29,7 @@ Windows, macOS and Linux, and from now on updates with one click.
 
 ### From 0.2
 
-Your skin becomes its controller and colour, and the OBS address stays the same. 0.2 cannot update
+Your skin becomes its controller in the same colour, and the OBS address stays the same. 0.2 cannot update
 itself: download 0.3 once.
 
 ### Downloads

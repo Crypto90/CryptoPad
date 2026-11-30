@@ -11,32 +11,89 @@ import threading
 
 from . import VERSION, keys, paths
 
-#: The free colours, for everybody: the PS5 controller in fourteen colours (the folders of their
-#: pictures). On the PS4 and the Xbox controller each is drawn in the nearest of their own.
+#: The free colours, for everybody: each controller in its own real colours (the folders of their
+#: pictures), named as they are. The PS5 controller has fourteen, the PS4 five, the Xbox four.
 COLOURS = (
     "PS5", "PS5 (30th anniversary)", "PS5 (black)", "PS5 (chroma indigo)", "PS5 (chroma pearl)",
     "PS5 (chroma teal)", "PS5 (cobalt blue)", "PS5 (cosmic red)", "PS5 (galactic purple)",
     "PS5 (gray camouflage)", "PS5 (nova pink)", "PS5 (starlight blue)", "PS5 (sterling silver)",
     "PS5 (volcanic red)",
 )
+DS4_COLOURS = ("PS4", "PS4 (white)", "PS4 (blue)", "PS4 (red)", "PS4 (dracula)")
+XB_COLOURS = ("Xbox", "Xbox (white)", "Xbox (blue)", "Xbox (dracula)")
+SHAPE_COLOURS = {"ds": COLOURS, "ds4": DS4_COLOURS, "xb": XB_COLOURS}
 SHAPES = ("", "ds", "ds4", "xb")  # "" Automatic: the controller you hold
 
-#: CryptoPad 0.2.x's twelve skins: each becomes its controller shape and the free colour drawn
-#: with the same pictures on it, so that an OBS scene looks the same after the update.
-OLD_TEMPLATES = {
-    "PS5": ("ds", "PS5"),
-    "PS5 (black)": ("ds", "PS5 (black)"),
-    "PS5 (cosmic red)": ("ds", "PS5 (cosmic red)"),
-    "PS4": ("ds4", "PS5 (black)"),
-    "PS4 (blue)": ("ds4", "PS5 (cobalt blue)"),
-    "PS4 (dracula)": ("ds4", "PS5 (galactic purple)"),
-    "PS4 (red)": ("ds4", "PS5 (cosmic red)"),
-    "PS4 (white)": ("ds4", "PS5"),
-    "Xbox": ("xb", "PS5 (black)"),
-    "Xbox (blue)": ("xb", "PS5 (cobalt blue)"),
-    "Xbox (dracula)": ("xb", "PS5 (galactic purple)"),
-    "Xbox (white)": ("xb", "PS5"),
+#: Until a PS4 or Xbox colour is picked, that controller shows the one of its own colours nearest
+#: to the PS5 colour (as ControlTogether draws a player's colour on those controllers).
+NEAREST = {
+    "PS5": ("PS4 (white)", "Xbox (white)"),
+    "PS5 (30th anniversary)": ("PS4 (white)", "Xbox (white)"),
+    "PS5 (black)": ("PS4", "Xbox"),
+    "PS5 (chroma indigo)": ("PS4 (blue)", "Xbox (dracula)"),
+    "PS5 (chroma pearl)": ("PS4 (white)", "Xbox (white)"),
+    "PS5 (chroma teal)": ("PS4 (blue)", "Xbox (blue)"),
+    "PS5 (cobalt blue)": ("PS4 (blue)", "Xbox (blue)"),
+    "PS5 (cosmic red)": ("PS4 (red)", "Xbox"),
+    "PS5 (galactic purple)": ("PS4 (dracula)", "Xbox (dracula)"),
+    "PS5 (gray camouflage)": ("PS4", "Xbox"),
+    "PS5 (nova pink)": ("PS4 (dracula)", "Xbox (dracula)"),
+    "PS5 (starlight blue)": ("PS4 (blue)", "Xbox (blue)"),
+    "PS5 (sterling silver)": ("PS4 (white)", "Xbox (white)"),
+    "PS5 (volcanic red)": ("PS4 (red)", "Xbox"),
 }
+
+#: CryptoPad 0.2.x's twelve skins: each becomes its controller shape and that controller's colour
+#: (the same pictures), and a PS5 colour near it for when another controller is drawn.
+OLD_TEMPLATES = {
+    "PS5": ("ds", "PS5", "PS5"),
+    "PS5 (black)": ("ds", "PS5 (black)", "PS5 (black)"),
+    "PS5 (cosmic red)": ("ds", "PS5 (cosmic red)", "PS5 (cosmic red)"),
+    "PS4": ("ds4", "PS5 (black)", "PS4"),
+    "PS4 (blue)": ("ds4", "PS5 (cobalt blue)", "PS4 (blue)"),
+    "PS4 (dracula)": ("ds4", "PS5 (galactic purple)", "PS4 (dracula)"),
+    "PS4 (red)": ("ds4", "PS5 (cosmic red)", "PS4 (red)"),
+    "PS4 (white)": ("ds4", "PS5", "PS4 (white)"),
+    "Xbox": ("xb", "PS5 (black)", "Xbox"),
+    "Xbox (blue)": ("xb", "PS5 (cobalt blue)", "Xbox (blue)"),
+    "Xbox (dracula)": ("xb", "PS5 (galactic purple)", "Xbox (dracula)"),
+    "Xbox (white)": ("xb", "PS5", "Xbox (white)"),
+}
+
+
+def colour_name(folder: str) -> str:
+    """A colour's name for people: "PS5 (cosmic red)" is Cosmic Red, "PS5" White, "PS4" and "Xbox" Black."""
+    if folder == "PS5":
+        return "White"
+    if folder in ("PS4", "Xbox"):
+        return "Black"
+    inner = folder[folder.find("(") + 1:folder.rfind(")")] if "(" in folder else folder
+    return " ".join(w[:1].upper() + w[1:] for w in inner.split(" "))
+
+
+def shape_of_colour(folder: str) -> str:
+    return next((shape for shape, folders in SHAPE_COLOURS.items() if folder in folders), "")
+
+
+def clean_colours(value) -> dict:
+    out = {"ds": "PS5", "ds4": "", "xb": ""}
+    if isinstance(value, dict):
+        for shape in out:
+            folder = value.get(shape)
+            if isinstance(folder, str) and folder in SHAPE_COLOURS[shape]:
+                out[shape] = folder
+    return out
+
+
+def colour_for(shape: str, colours: dict) -> tuple:
+    """The colour a controller is drawn in: (folder, whether it follows the PS5 colour)."""
+    colours = clean_colours(colours)
+    if shape in ("ds4", "xb"):
+        if colours[shape]:
+            return colours[shape], False
+        return NEAREST[colours["ds"]][0 if shape == "ds4" else 1], True
+    return colours["ds"], False
+
 
 SETTINGS_FILE = "settings.json"
 
@@ -51,7 +108,8 @@ def defaults() -> dict:
         "version": VERSION,
         "port": 5001,
         "shape": "",
-        "look": "colour:PS5",
+        "look": "colours",
+        "colours": {"ds": "PS5", "ds4": "", "xb": ""},
         "hide_idle": True,
         "check_updates": True,
         "server": keys.LOOKS_URL,
@@ -67,12 +125,10 @@ def defaults() -> dict:
 
 
 def clean_look(value) -> str:
-    if isinstance(value, str):
-        if value.startswith("colour:") and value[7:] in COLOURS:
-            return value
-        if value.startswith("skin:") and 3 <= len(value) - 5 <= 40:
-            return value
-    return "colour:PS5"
+    """Your look: "colours" (the free colours) or "skin:<id>"."""
+    if isinstance(value, str) and value.startswith("skin:") and 3 <= len(value) - 5 <= 40:
+        return value
+    return "colours"
 
 
 class Settings:
@@ -99,6 +155,7 @@ class Settings:
         else:
             self._migrate()
         self.data["shape"] = self.data["shape"] if self.data["shape"] in SHAPES else ""
+        self.data["colours"] = clean_colours(self.data.get("colours"))
         self.data["look"] = clean_look(self.data["look"])
         if not isinstance(self.data.get("owner"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", self.data["owner"]):
             self.data["owner"] = new_owner_token()
@@ -133,9 +190,10 @@ class Settings:
 
     def _take_old(self, template, port, source):
         if template in OLD_TEMPLATES:
-            shape, colour = OLD_TEMPLATES[template]
+            shape, colour, folder = OLD_TEMPLATES[template]
             self.data["shape"] = shape
-            self.data["look"] = "colour:" + colour
+            self.data["look"] = "colours"
+            self.data["colours"] = clean_colours({"ds": colour, shape: folder})
         if isinstance(port, int) and 1024 <= port <= 65535:
             self.data["port"] = port
         self.data["migrated_from"] = source

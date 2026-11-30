@@ -1,7 +1,7 @@
 // CryptoPad's controller drawing, for the OBS overlay and the panel alike.
 //
-// A free colour is drawn from CryptoPad's pictures (/pad/<folder>/), placed as its old pages placed
-// them; a skin is drawn from its pictures (/sprite/<id>/<version>/<shape>/<name>.svg), stacked bottom
+// A free colour is drawn from CryptoPad's pictures (/pad/<folder>/: each controller's own colours),
+// placed as its old pages placed them; a skin is drawn from its pictures (/sprite/<id>/<version>/<shape>/<name>.svg), stacked bottom
 // first. Both show what is pressed: buttons, the triggers as far as they are pulled, the sticks
 // where they are.
 
@@ -14,31 +14,6 @@ export const BITS = {
 
 /** Colours whose folder brings every picture; the others borrow all but body and face buttons from the white one. */
 const COMPLETE = new Set(['PS5', 'PS5 (black)', 'PS5 (cosmic red)']);
-
-/** The nearest of the PS4's and the Xbox controller's own colours to each free colour. */
-export const NEAREST = {
-  'PS5': { ds4: 'PS4 (white)', xb: 'Xbox (white)' },
-  'PS5 (30th anniversary)': { ds4: 'PS4 (white)', xb: 'Xbox (white)' },
-  'PS5 (black)': { ds4: 'PS4', xb: 'Xbox' },
-  'PS5 (chroma indigo)': { ds4: 'PS4 (blue)', xb: 'Xbox (dracula)' },
-  'PS5 (chroma pearl)': { ds4: 'PS4 (white)', xb: 'Xbox (white)' },
-  'PS5 (chroma teal)': { ds4: 'PS4 (blue)', xb: 'Xbox (blue)' },
-  'PS5 (cobalt blue)': { ds4: 'PS4 (blue)', xb: 'Xbox (blue)' },
-  'PS5 (cosmic red)': { ds4: 'PS4 (red)', xb: 'Xbox' },
-  'PS5 (galactic purple)': { ds4: 'PS4 (dracula)', xb: 'Xbox (dracula)' },
-  'PS5 (gray camouflage)': { ds4: 'PS4', xb: 'Xbox' },
-  'PS5 (nova pink)': { ds4: 'PS4 (dracula)', xb: 'Xbox (dracula)' },
-  'PS5 (starlight blue)': { ds4: 'PS4 (blue)', xb: 'Xbox (blue)' },
-  'PS5 (sterling silver)': { ds4: 'PS4 (white)', xb: 'Xbox (white)' },
-  'PS5 (volcanic red)': { ds4: 'PS4 (red)', xb: 'Xbox' },
-};
-
-/** A free colour's name for people: "PS5 (cosmic red)" is "Cosmic Red", "PS5" is "White". */
-export function colourName(c) {
-  if (c === 'PS5') return 'White';
-  return String(c).replace('PS5 (', '').replace(')', '').split(' ')
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w)).join(' ');
-}
 
 export const SHAPE_NAMES = { ds: 'PS5', ds4: 'PS4', xb: 'Xbox' };
 
@@ -125,15 +100,6 @@ const XBOX = {
 
 const LAYOUTS = { ds: PS5, ds4: PS4, xb: XBOX };
 
-/** The folder of pictures a free colour is drawn from on a shape. */
-export function padFolder(shape, colour) {
-  if (shape === 'ds4' || shape === 'xb') {
-    const near = NEAREST[colour] ? NEAREST[colour][shape] : '';
-    return near || (shape === 'ds4' ? 'PS4' : 'Xbox');
-  }
-  return NEAREST[colour] ? colour : 'PS5';
-}
-
 function pictureUrl(shape, folder, file) {
   const own = shape !== 'ds' || file === 'base.png' || file === 'button.png' || COMPLETE.has(folder);
   return `url("/pad/${encodeURIComponent(own ? folder : 'PS5')}/${file}")`;
@@ -170,7 +136,7 @@ export class Pad {
 
   buildColour(d) {
     const layout = LAYOUTS[d.shape] || PS5;
-    const folder = padFolder(d.shape, d.colour);
+    const folder = d.folder;
     this.w = layout.w;
     this.h = layout.h;
     this.travel = layout.travel;

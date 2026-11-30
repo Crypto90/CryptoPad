@@ -4,7 +4,7 @@
 
 # CryptoPad
 
-**Your controller, live in OBS.** Fourteen free colours for everybody, and the controller skins of
+**Your controller, live in OBS.** Free colours for everybody, and the controller skins of
 [ControlTogether](https://github.com/Crypto90/ControlTogether), with a new one every Monday.
 
 [![Release](https://img.shields.io/github/v/release/Crypto90/CryptoPad?style=for-the-badge&color=00d2ff&logo=github)](https://github.com/Crypto90/CryptoPad/releases/latest)
@@ -29,8 +29,8 @@ be on the same one or on a second streaming computer.
   database: the buttons come out right on any drawing. **Automatic** draws the controller you hold
   (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox controller as the Xbox
   one), or choose PS5, PS4 or Xbox for good.
-- **Fourteen free colours** of the PS5 controller, for everybody. On the PS4 and the Xbox controller
-  each is drawn in the nearest of their own.
+- **Free colours** for everybody, each controller in its own real colours: fourteen of the PS5
+  controller, five of the PS4 one, four of the Xbox one.
 - **ControlTogether's controller skins**, our own drawings on all three controllers: one in the spirit
   of each of ControlTogether's stream looks, a new one every Monday, plus classics and our own
   materials. They arrive by themselves; no CryptoPad update needed.
@@ -53,17 +53,23 @@ be on the same one or on a second streaming computer.
 Every release lists its files' SHA-256 sums in `SHA256SUMS.txt`. Older versions:
 [all releases](https://github.com/Crypto90/CryptoPad/releases).
 
-**Coming from CryptoPad 0.2?** Your skin becomes its controller and colour (for example *Xbox (blue)*
-is the Xbox controller in Cobalt Blue), and the OBS address stays the same: your scenes keep working.
+**Coming from CryptoPad 0.2?** Your skin becomes its controller in the same colour (*Xbox (blue)* is
+the Xbox controller in Blue), and the OBS address stays the same: your scenes keep working.
 0.2 cannot update itself; download 0.3 once, and from then on CryptoPad updates with one click.
 
 ## Free colours
 
-<img src="./docs/screenshots/colours.png" alt="The fourteen free colours" width="760">
+<img src="./docs/screenshots/colours.png" alt="The free colours of each controller" width="760">
 
-White, 30th Anniversary, Black, Chroma Indigo, Chroma Pearl, Chroma Teal, Cobalt Blue, Cosmic Red,
-Galactic Purple, Gray Camouflage, Nova Pink, Starlight Blue, Sterling Silver and Volcanic Red: free,
-for everybody, on all three controllers.
+Each controller in its own real colours, free for everybody, each under its own name:
+
+- **PS5:** White, 30th Anniversary, Black, Chroma Indigo, Chroma Pearl, Chroma Teal, Cobalt Blue,
+  Cosmic Red, Galactic Purple, Gray Camouflage, Nova Pink, Starlight Blue, Sterling Silver, Volcanic Red.
+- **PS4:** Black, White, Blue, Red, Dracula.
+- **Xbox:** Black, White, Blue, Dracula.
+
+Pick one for each controller; with **Automatic** CryptoPad draws the one of the controller you hold.
+Until you pick a PS4 or Xbox colour, that controller is drawn in the one nearest to your PS5 colour.
 
 ## Controller skins
 
@@ -130,7 +136,7 @@ code: its key then comes, and renews, by itself.
 | Add | Shows |
 | :--- | :--- |
 | `?shape=xb` | always the Xbox controller (`ds` PS5, `ds4` PS4, `auto` the one you hold) |
-| `?look=colour:PS5 (nova pink)` | a free colour |
+| `?look=colour:Xbox (blue)` | a free colour, such as `PS5 (nova pink)` or `PS4 (red)` |
 | `?look=skin:night-drive` | one of your skins |
 | `?hide=0` | always shown, also with no controller connected |
 | `?margin=40` | room around the controller, in pixels |

@@ -63,7 +63,7 @@ def test_a_skin_not_yours_is_not_worn(client, core):
     r = client.post("/api/settings", json={"look": "skin:test-skin"}, environ_base=LOCAL, headers={"X-CryptoPad": core.token})
     assert r.status_code == 403
     drawn = client.get("/api/drawing?shape=xb&look=skin:test-skin", environ_base=LOCAL).json
-    assert drawn["kind"] == "colour" and drawn["colour"] == "PS5"
+    assert drawn["kind"] == "colour" and drawn["folder"] == "Xbox (white)"
     # The panel may try it on, with its token
     tried = client.get("/api/drawing?shape=xb&look=skin:test-skin&try=" + core.token, environ_base=LOCAL).json
     assert tried["kind"] == "skin" and tried["owned"] is False
@@ -82,8 +82,26 @@ def test_a_skin_of_yours(client, core):
     assert client.get("/sprite/test-skin/1/ds4/rest.svg").status_code == 200
 
 
-def test_free_colours_and_pictures(client):
+def test_free_colours_and_pictures(client, core):
     drawn = client.get("/api/drawing?shape=xb&look=colour:PS5%20(nova%20pink)").json
-    assert drawn == {"kind": "colour", "shape": "xb", "colour": "PS5 (nova pink)", "owned": True}
+    assert drawn["kind"] == "colour" and drawn["folder"] == "Xbox (dracula)" and drawn["name"] == "Dracula"
+    assert drawn["follows"] is True
+    drawn = client.get("/api/drawing?shape=xb&look=colour:Xbox%20(blue)").json
+    assert drawn["folder"] == "Xbox (blue)" and drawn["name"] == "Blue"
     assert client.get("/pad/PS5%20(nova%20pink)/base.png").status_code == 200
     assert client.get("/pad/../server.py").status_code == 404
+
+
+def test_picking_a_colour_per_controller(client, core):
+    pick = lambda shape, folder: client.post("/api/settings", json={"colour": {"shape": shape, "folder": folder}},  # noqa: E731
+                                             environ_base=LOCAL, headers={"X-CryptoPad": core.token})
+    assert pick("xb", "Xbox (blue)").status_code == 200
+    assert core.settings.get("colours")["xb"] == "Xbox (blue)"
+    assert client.get("/api/drawing?shape=xb").json["folder"] == "Xbox (blue)"
+    assert client.get("/api/drawing?shape=ds4").json["folder"] == "PS4 (white)"  # still the nearest of White
+    pick("xb", "PS5 (nova pink)")  # not an Xbox colour: refused
+    assert core.settings.get("colours")["xb"] == "Xbox (blue)"
+    pick("xb", "")
+    assert client.get("/api/drawing?shape=xb").json["follows"] is True
+    state = client.get("/api/state", environ_base=LOCAL).json
+    assert [c["name"] for c in state["palette"]["xb"]] == ["Black", "White", "Blue", "Dracula"]

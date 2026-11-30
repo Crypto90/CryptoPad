@@ -4,7 +4,7 @@ import re
 import pytest
 
 from cryptopad import gamepad, paths
-from cryptopad.settings import COLOURS, OLD_TEMPLATES, Settings, clean_look
+from cryptopad.settings import COLOURS, OLD_TEMPLATES, SHAPE_COLOURS, Settings, clean_look, colour_for, colour_name
 from cryptopad.skins import clean_code, tease_data_url
 
 
@@ -18,7 +18,8 @@ def data(tmp_path, monkeypatch):
 
 def test_defaults_and_owner_token(data):
     s = Settings()
-    assert s.get("look") == "colour:PS5"
+    assert s.get("look") == "colours"
+    assert s.get("colours") == {"ds": "PS5", "ds4": "", "xb": ""}
     assert s.get("shape") == ""
     assert re.fullmatch(r"[A-Za-z0-9_-]{43}", s.get("owner"))
     assert Settings().get("owner") == s.get("owner")  # kept
@@ -28,32 +29,46 @@ def test_defaults_and_owner_token(data):
 def test_old_skins_are_taken_over(data, template):
     (data / "program" / "cryptopad_settings.json").write_text(json.dumps({"template": template, "port": 5050}))
     s = Settings()
-    shape, colour = OLD_TEMPLATES[template]
+    shape, colour, folder = OLD_TEMPLATES[template]
     assert s.get("shape") == shape
-    assert s.get("look") == "colour:" + colour
+    assert s.get("look") == "colours"
     assert s.get("port") == 5050
     assert colour in COLOURS
+    # The same pictures as before, on the same controller
+    assert colour_for(shape, s.get("colours")) == (template, False)
 
 
 def test_last_template_file(data):
     (data / "program" / ".last_template").write_text("Xbox (blue)\n")
     s = Settings()
-    assert (s.get("shape"), s.get("look")) == ("xb", "colour:PS5 (cobalt blue)")
+    assert s.get("shape") == "xb" and colour_for("xb", s.get("colours"))[0] == "Xbox (blue)"
 
 
 def test_broken_settings_fall_back(data):
     s = Settings()
     with open(s.path, "w") as f:
         f.write("{not json")
-    assert Settings().get("look") == "colour:PS5"
+    assert Settings().get("look") == "colours"
 
 
 def test_clean_look():
-    assert clean_look("colour:PS5 (nova pink)") == "colour:PS5 (nova pink)"
-    assert clean_look("colour:Green") == "colour:PS5"
     assert clean_look("skin:night-drive") == "skin:night-drive"
-    assert clean_look("skin:") == "colour:PS5"
-    assert clean_look(None) == "colour:PS5"
+    assert clean_look("skin:") == "colours"
+    assert clean_look("colours") == "colours"
+    assert clean_look(None) == "colours"
+
+
+def test_each_controller_its_own_colours():
+    assert len(SHAPE_COLOURS["ds"]) == 14 and len(SHAPE_COLOURS["ds4"]) == 5 and len(SHAPE_COLOURS["xb"]) == 4
+    # No PS5 edition name on another controller
+    assert {colour_name(f) for f in SHAPE_COLOURS["xb"]} == {"Black", "White", "Blue", "Dracula"}
+    assert {colour_name(f) for f in SHAPE_COLOURS["ds4"]} == {"Black", "White", "Blue", "Red", "Dracula"}
+    assert colour_name("PS5 (30th anniversary)") == "30th Anniversary" and colour_name("PS5") == "White"
+    # Not picked: the nearest; picked: the pick; a PS5 colour on the Xbox is never used
+    assert colour_for("xb", {"ds": "PS5 (30th anniversary)"}) == ("Xbox (white)", True)
+    assert colour_for("xb", {"ds": "PS5 (30th anniversary)", "xb": "Xbox (blue)"}) == ("Xbox (blue)", False)
+    assert colour_for("xb", {"ds": "PS5", "xb": "PS5 (nova pink)"}) == ("Xbox (white)", True)
+    assert colour_for("ds", {"ds": "PS5 (nova pink)", "xb": "Xbox (blue)"}) == ("PS5 (nova pink)", False)
 
 
 def test_codes_are_cleaned():

@@ -1,6 +1,6 @@
 // CryptoPad's panel: your controller on the stage, the free colours, the skins, purchases, OBS.
 
-import { Pad, SHAPE_NAMES, colourName, fetchDrawing, listen, shapeFor } from './pad.js';
+import { Pad, SHAPE_NAMES, fetchDrawing, listen, shapeFor } from './pad.js';
 
 const TOKEN = document.querySelector('meta[name="cryptopad-token"]').content;
 const $ = (id) => document.getElementById(id);
@@ -17,6 +17,7 @@ let trying = '';           // a skin tried on (not yours), on the stage only
 let stagePad = null;
 let stageKey = '';
 let lastKind = 0;
+let padFrame = 0;
 
 // ------------------------------------------------------------------ small helpers
 
@@ -93,10 +94,6 @@ function shapeNow() {
   return shapeFor(S ? S.shape : '', lastKind);
 }
 
-function lookOf(skinOrColour) {
-  return skinOrColour.startsWith('PS5') ? 'colour:' + skinOrColour : 'skin:' + skinOrColour;
-}
-
 function skinById(id) {
   return S ? S.skins.find((s) => s.id === id) : null;
 }
@@ -159,8 +156,9 @@ function renderNow() {
     sub = skin && skin.lookName ? 'Skin from the look ' + skin.lookName : 'Controller skin';
     badge = S.supporter.valid && !(skin && skin.bought) ? 'Supporter' : 'Yours';
   } else {
-    title = colourName(look.slice(7));
-    sub = 'Free colour';
+    const now = S.colourNow[shapeNow()];
+    title = colourOf(now.folder).name;
+    sub = now.follows ? 'Free colour, the nearest to your PS5 colour' : 'Free colour';
     badge = 'Free';
   }
   const shape = shapeNow();
@@ -211,22 +209,67 @@ function renderStatus() {
 
 // ------------------------------------------------------------------ free colours
 
-function colourCard(colour) {
-  const look = 'colour:' + colour;
-  const inUse = S.look === look;
-  const pad = new Pad({ kind: 'colour', shape: 'ds', colour });
+const COLOUR_SECTIONS = [
+  { shape: 'ds', title: 'PS5 controller', note: 'Fourteen colours of the PS5 controller.' },
+  { shape: 'ds4', title: 'PS4 controller', note: 'The PS4 controller in its five colours.' },
+  { shape: 'xb', title: 'Xbox controller', note: 'The Xbox controller in its four colours.' },
+];
+
+function colourOf(folder) {
+  for (const list of Object.values(S.palette)) {
+    const c = list.find((x) => x.folder === folder);
+    if (c) return c;
+  }
+  return { folder, name: folder };
+}
+
+function colourCard(shape, colour) {
+  const now = S.colourNow[shape];
+  const inUse = S.look === 'colours' && now.folder === colour.folder;
+  const pad = new Pad({ kind: 'colour', shape, folder: colour.folder });
   const pic = h('div', { class: 'card-pic' }, pad.el);
   requestAnimationFrame(() => pad.fit(pic.clientWidth - 16, pic.clientHeight - 12));
+  const tag = inUse ? (now.follows ? 'In use · nearest' : 'In use') : 'Use · free';
   return h('button', {
     class: 'pick' + (inUse ? ' in-use' : ''), type: 'button', 'aria-pressed': inUse ? 'true' : 'false',
-    onclick: () => useLook(look),
+    title: `The ${SHAPE_NAMES[shape]} controller in ${colour.name}`,
+    onclick: () => pickColour(shape, colour.folder),
   }, pic, h('div', { class: 'card-foot column' },
-    h('span', { class: 'card-name', text: colourName(colour) }),
-    h('span', { class: 'card-tag', text: inUse ? 'In use' : 'Use · free' })));
+    h('span', { class: 'card-name', text: colour.name }),
+    h('span', { class: 'card-tag', text: tag })));
 }
 
 function renderColours() {
-  $('colours').replaceChildren(...S.colours.map(colourCard));
+  const shapeHere = shapeNow();
+  const ordered = [...COLOUR_SECTIONS].sort((a, b) => (b.shape === shapeHere) - (a.shape === shapeHere));
+  const sections = ordered.map((sec) => {
+    const now = S.colourNow[sec.shape];
+    let note = sec.note;
+    let follow = null;
+    if (sec.shape !== 'ds') {
+      if (now.follows) note += ` Until you pick one, it is the one nearest to your PS5 colour: now ${colourOf(now.folder).name}.`;
+      else {
+        note += ' Your own pick.';
+        follow = h('button', { class: 'link-small as-link', type: 'button', text: 'Follow my PS5 colour instead',
+          onclick: () => pickColour(sec.shape, '') });
+      }
+    }
+    return h('section', { class: 'family colour-family' + (sec.shape === shapeHere ? ' here' : '') },
+      h('div', { class: 'section-head' },
+        h('h2', {}, sec.title, sec.shape === shapeHere ? h('span', { class: 'count', text: 'drawn now' }) : null),
+        h('p', {}, note, follow ? ' ' : '', follow)),
+      h('div', { class: 'grid colours' }, S.palette[sec.shape].map((c) => colourCard(sec.shape, c))));
+  });
+  $('colours').replaceChildren(...sections);
+}
+
+async function pickColour(shape, folder) {
+  if (trying) {
+    trying = '';
+    renderTrying();
+  }
+  const r = await api('/api/settings', { colour: { shape, folder } });
+  if (r.ok === false) toast(r.text);
 }
 
 // ------------------------------------------------------------------ skins
@@ -568,11 +611,17 @@ fetch('/api/log', { cache: 'no-store' }).then((r) => r.json()).then((lines) => l
 listen({
   pad(p) {
     padState = p;
-    if (stagePad) stagePad.update(p);
+    if (!padFrame) {
+      padFrame = requestAnimationFrame(() => {
+        padFrame = 0;
+        if (stagePad) stagePad.update(padState);
+      });
+    }
     if (p.kind && p.kind !== lastKind) {
       lastKind = p.kind;
       if (S && !S.shape) {
         drawStage();
+        renderColours();
         renderSkins();
         renderNow();
         renderShape();

@@ -23,7 +23,7 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 from . import VERSION, keys, paths, skinfile
 from .gamepad import IDLE, demo_state
-from .settings import COLOURS, SHAPES, clean_look
+from .settings import SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name, shape_of_colour
 
 LOCAL_ADDRESSES = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
@@ -118,7 +118,9 @@ class Core:
     def drawing(self, shape: str, look: str, any_skin: bool = False) -> dict:
         """What to draw for a shape (ds, ds4, xb) and a look: a free colour, or a skin's pictures.
 
-        A skin is drawn only when it is yours (or for the panel's preview); otherwise White.
+        `look` is "colours" (your free colours), "skin:<id>", or for one overlay source
+        "colour:<folder>" (a colour of any controller). A skin is drawn only when it is yours
+        (or for the panel's preview); otherwise your free colours.
         """
         shape = shape if shape in ("ds", "ds4", "xb") else "ds"
         if look.startswith("skin:"):
@@ -130,9 +132,17 @@ class Core:
                         "version": skin["version"], "vb": sh["vb"], "travel": sh["travel"],
                         "press": skin["press"], "names": skinfile.sprite_names(skin, shape),
                         "owned": self.skins.owned(sid)}
-            look = "colour:PS5"
-        colour = look[7:] if look.startswith("colour:") and look[7:] in COLOURS else "PS5"
-        return {"kind": "colour", "shape": shape, "colour": colour, "owned": True}
+        colours = self.settings.get("colours")
+        if look.startswith("colour:"):
+            folder = look[7:]
+            of = shape_of_colour(folder)
+            if of == "ds":
+                colours = {"ds": folder, "ds4": "", "xb": ""}
+            elif of:
+                colours = {**colours, of: folder}
+        folder, follows = colour_for(shape, colours)
+        return {"kind": "colour", "shape": shape, "folder": folder, "name": colour_name(folder),
+                "follows": follows, "owned": True}
 
     def urls(self) -> dict:
         local = f"http://127.0.0.1:{self.port}/"
@@ -152,7 +162,11 @@ class Core:
             "demo": self.demo,
             "pad": {k: self.pad.get(k) for k in ("connected", "name", "kind", "device", "devices")},
             "error": self.error,
-            "colours": list(COLOURS),
+            "colours": clean_colours(s.get("colours")),
+            "colourNow": {shape: dict(zip(("folder", "follows"), colour_for(shape, s.get("colours"))))
+                          for shape in ("ds", "ds4", "xb")},
+            "palette": {shape: [{"folder": f, "name": colour_name(f)} for f in folders]
+                        for shape, folders in SHAPE_COLOURS.items()},
             "links": {"shop": keys.KOFI_SHOP, "support": keys.KOFI_SUPPORT, "anyFour": keys.KOFI_ANY_FOUR,
                       "controltogether": keys.CONTROLTOGETHER_URL, "cryptopad": keys.CRYPTOPAD_URL},
             "migratedFrom": s.get("migrated_from"),
@@ -226,8 +240,10 @@ def create_app(core: Core) -> Flask:
     def drawing():
         shape = request.args.get("shape", "ds")
         look = request.args.get("look") or core.settings.get("look")
+        if not (look.startswith("colour:") and shape_of_colour(look[7:])):
+            look = clean_look(look)
         any_skin = request.args.get("try") == core.token
-        return jsonify(core.drawing(shape, clean_look(look), any_skin))
+        return jsonify(core.drawing(shape, look, any_skin))
 
     @app.get("/api/overlay")
     def overlay_settings():
@@ -282,6 +298,12 @@ def create_app(core: Core) -> Flask:
             if look.startswith("skin:") and not core.skins.owned(look[5:]):
                 return jsonify({"ok": False, "text": "This skin is not yours yet."}), 403
             changes["look"] = look
+        pick = data.get("colour")
+        if isinstance(pick, dict) and pick.get("shape") in SHAPE_COLOURS:
+            folder = pick.get("folder")
+            if folder in SHAPE_COLOURS[pick["shape"]] or (folder == "" and pick["shape"] != "ds"):
+                changes["colours"] = {**core.settings.get("colours"), pick["shape"]: folder}
+                changes["look"] = "colours"
         if isinstance(data.get("hideIdle"), bool):
             changes["hide_idle"] = data["hideIdle"]
         if changes:

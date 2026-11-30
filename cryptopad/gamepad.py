@@ -180,7 +180,10 @@ def run(out_q, cmd_q, stop) -> None:
         state["device"] = use
         state["devices"] = [{"id": i, "name": devices[i]["name"]} for i in ids]
         now = time.monotonic()
-        if state != last or now - last_sent > 1.0:
+        moved = state != last
+        news = last is None or state["connected"] != last["connected"] or state["devices"] != last["devices"]
+        # At most 120 states a second (a moving stick changes every poll), at once when news; once a second anyway
+        if (moved and (news or now - last_sent >= 1 / 120)) or now - last_sent > 1.0:
             out_q.put(state)
             last = state
             last_sent = now
