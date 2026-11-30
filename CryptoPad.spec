@@ -10,6 +10,9 @@ from PyInstaller.utils.hooks import collect_submodules
 with open("cryptopad/__init__.py", encoding="utf-8") as f:
     VERSION = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
 
+PUBLISHER = "GamerNova.net"  # shown as the publisher ("Herausgeber") by Windows, as ControlTogether's
+COPYRIGHT = "MIT licence. (c) 2025-2026 Crypto90, GamerNova.net"
+
 hidden = ["cryptography.hazmat.primitives.asymmetric.ed25519", "pygame._sdl2.controller"]
 hidden += collect_submodules("webview.platforms") if sys.platform != "linux" else []
 
@@ -34,7 +37,7 @@ if sys.platform == "darwin":
         exclude_binaries=True,
         name="CryptoPad",
         console=False,
-        icon="icon.ico",
+        icon="icon.icns",
         target_arch=None,
         codesign_identity=None,
     )
@@ -42,7 +45,7 @@ if sys.platform == "darwin":
     app = BUNDLE(
         coll,
         name="CryptoPad.app",
-        icon="icon.ico",
+        icon="icon.icns",
         bundle_identifier="com.crypto90.cryptopad",
         version=VERSION,
         info_plist={
@@ -50,10 +53,33 @@ if sys.platform == "darwin":
             "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
-            "NSHumanReadableCopyright": "CryptoPad by Crypto90 · MIT licence",
+            "NSHumanReadableCopyright": COPYRIGHT,
         },
     )
 else:
+    version_info = None
+    if sys.platform == "win32":
+        from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                          VarFileInfo, VarStruct, VSVersionInfo)
+        numbers = tuple(int(x) for x in VERSION.split(".")) + (0,)
+        version_info = VSVersionInfo(
+            ffi=FixedFileInfo(filevers=numbers, prodvers=numbers, mask=0x3F, flags=0x0, OS=0x40004,
+                              fileType=0x1, subtype=0x0, date=(0, 0)),
+            kids=[
+                StringFileInfo([StringTable("040904B0", [
+                    StringStruct("CompanyName", PUBLISHER),
+                    StringStruct("FileDescription", "CryptoPad"),
+                    StringStruct("FileVersion", VERSION),
+                    StringStruct("InternalName", "CryptoPad"),
+                    StringStruct("LegalCopyright", COPYRIGHT),
+                    StringStruct("OriginalFilename", "CryptoPad.exe"),
+                    StringStruct("ProductName", "CryptoPad"),
+                    StringStruct("ProductVersion", VERSION),
+                    StringStruct("Comments", "Your controller live in OBS, with free colours and ControlTogether's skins"),
+                ])]),
+                VarFileInfo([VarStruct("Translation", [0x0409, 1200])]),
+            ],
+        )
     exe = EXE(
         pyz, a.scripts, a.binaries, a.datas, [],
         name="CryptoPad" if sys.platform == "win32" else "CryptoPad-Linux",
@@ -65,4 +91,5 @@ else:
         console=False,
         disable_windowed_traceback=False,
         icon="icon.ico",
+        version=version_info,
     )

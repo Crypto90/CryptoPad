@@ -1,36 +1,22 @@
-# CryptoPad 0.3.0: new from the ground up, with free colours and controller skins
-
-CryptoPad is rebuilt: a new panel, one overlay page for OBS, every controller by SDL's mapping,
-Windows, macOS and Linux, and from now on updates with one click.
-
-### New
-
-- **Free colours** for everybody, each controller in its own real colours: 14 of the PS5 controller,
-  5 of the PS4 one, 4 of the Xbox one. Pick one for each; Automatic draws the one you hold.
-- **ControlTogether's controller skins** in CryptoPad: one for each of ControlTogether's stream looks,
-  a new one every Monday (next Monday's teased), plus classics and our own. They arrive by
-  themselves, with no CryptoPad update. Try one on before you buy it.
-- **One purchase, both apps:** the same Ko-fi codes (a skin 3 €, a look with its skin 5 €, any 4 of
-  your choice 9 €) and supporter keys work in CryptoPad and in ControlTogether.
-- **Automatic controller shape:** the controller you hold is drawn as itself; or choose PS5, PS4 or Xbox.
-- **Demo mode:** the controller plays by itself while you set up your scene.
-- **Updates:** CryptoPad tells you about a new version and installs it with one click.
-- **macOS and Linux** builds next to the Windows one.
+# CryptoPad 0.3.1: new icon, and a name for its publisher
 
 ### Better
 
-- Controllers through SDL's game controller database (DualSense, DualShock 4, Xbox, Switch Pro and
-  many more): the right buttons on any drawing, the touchpad click, hot-plugging, a choice when
-  several are connected.
-- The overlay fits any browser source size, is transparent, works offline (no CDN) and fades out
-  while no controller is connected. Per-scene options in its address (`?shape=`, `?look=`, `?hide=`).
-- The panel only answers on your own computer; the overlay also on your network for a second
-  streaming PC.
+- **A new icon** for CryptoPad on Windows, macOS and in the panel: the controller in CryptoPad's
+  colours on a dark tile, drawn sharp from 16 pixels up (the taskbar and the Dock included).
+- **A publisher name instead of "Unknown":** the Windows program now carries its details: the
+  publisher GamerNova.net, the product name, version and copyright, as ControlTogether's does. Windows
+  shows them in the Task Manager, the autostart list and the file's properties. (The warning Windows
+  shows when a downloaded file is opened for the first time reads the publisher from a digital
+  signature only; CryptoPad is not signed yet.)
+- On macOS, Finder's Get Info shows CryptoPad's copyright.
 
-### From 0.2
+### Fixed
 
-Your skin becomes its controller in the same colour, and the OBS address stays the same. 0.2 cannot update
-itself: download 0.3 once.
+- The controller on the panel's stage now changes at once when you pick another free colour (in
+  0.3.0 it changed only after switching the controller shape; OBS was not affected).
+
+Coming from 0.3.0: **Update now** in the bar at the top of CryptoPad updates it with one click.
 
 ### Downloads
 

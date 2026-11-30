@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- The icon for 16 to 32 pixels: the same tile and controller, no small parts -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2134"/>
+      <stop offset="1" stop-color="#0a0c13"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0.12" y1="0.1" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#c29cff"/>
+      <stop offset="0.5" stop-color="#7f80ff"/>
+      <stop offset="1" stop-color="#14dcff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="200" fill="url(#tile)"/>
+  <g transform="translate(512 548) scale(1.16) translate(-512 -556)">
+    <path d="M512 345C440 345 360 318 300 322C215 328 168 380 150 470L118 640C104 720 150 790 222 790C268 790 296 768 318 730L352 668C366 642 388 630 418 630L606 630C636 630 658 642 672 668L706 730C728 768 756 790 802 790C874 790 920 720 906 640L874 470C856 380 809 328 724 322C664 318 584 345 512 345Z" fill="url(#body)"/>
+    <circle cx="404" cy="548" r="76" fill="#0e1120"/>
+    <circle cx="620" cy="548" r="76" fill="#0e1120"/>
+  </g>
+</svg>
