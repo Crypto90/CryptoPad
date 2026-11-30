@@ -1,211 +1,220 @@
 <div align="center">
 
-![CryptoPad Banner](./banner.png)
+![CryptoPad](./banner.png)
 
-# 🎮 Crypto90's CryptoPad
+# CryptoPad
 
-**High-Performance Real-Time OBS Gamepad / Controller Streaming Overlay**
+**Your controller, live in OBS.** Free colours for everybody, and the controller skins of
+[ControlTogether](https://github.com/Crypto90/ControlTogether), with a new one every Monday.
 
-[![GitHub Release](https://img.shields.io/github/v/release/Crypto90/CryptoPad?style=for-the-badge&color=00d2ff&logo=github)](https://github.com/Crypto90/CryptoPad/releases)
-[![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078d4?style=for-the-badge&logo=windows)](https://github.com/Crypto90/CryptoPad)
-[![License](https://img.shields.io/badge/License-MIT-10b981?style=for-the-badge)](./LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-f59e0b?style=for-the-badge&logo=python)](https://www.python.org/)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/Crypto90/CryptoPad/build.yml?branch=main&style=for-the-badge&logo=githubactions)](https://github.com/Crypto90/CryptoPad/actions)
-[![Ko-Fi](https://img.shields.io/badge/Support-Buy%20Me%20A%20Coffee-ff5e5b?logo=kofi&style=for-the-badge)](https://ko-fi.com/crypto90)
+[![Release](https://img.shields.io/github/v/release/Crypto90/CryptoPad?style=for-the-badge&color=00d2ff&logo=github)](https://github.com/Crypto90/CryptoPad/releases/latest)
+[![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-a77bff?style=for-the-badge)](#download)
+[![Build](https://img.shields.io/github/actions/workflow/status/Crypto90/CryptoPad/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Crypto90/CryptoPad/actions)
+[![MIT](https://img.shields.io/badge/Licence-MIT-10b981?style=for-the-badge)](./LICENSE)
+[![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/crypto90)
 
-<p align="center">
-  <a href="#-download-pre-built-executable"><b>Download Executable</b></a> •
-  <a href="#-key-features"><b>Key Features</b></a> •
-  <a href="#-screenshot"><b>UI Preview</b></a> •
-  <a href="#-controller-skin-catalog"><b>Skin Catalog</b></a> •
-  <a href="#-obs-studio-setup-guide"><b>OBS Setup Guide</b></a> •
-  <a href="#-how-it-works"><b>How It Works</b></a> •
-  <a href="#-building-from-source"><b>Build Guide</b></a>
-</p>
+[Download](#download) · [Skins](#controller-skins) · [OBS setup](#add-it-to-obs) · [Updates](#updates) · [Privacy](#what-goes-where) · [Build](#build-it-yourself)
+
+<img src="./docs/screenshots/skins.png" alt="CryptoPad: a skin tried on, the skins from ControlTogether's looks, the next Monday's skin teased" width="860">
 
 </div>
 
----
+## What it does
 
-## 💡 Overview
+CryptoPad shows the controller in your hands in an OBS browser source: every button, both triggers
+as far as you pull them, the sticks where you hold them. It runs on the computer you play on; OBS can
+be on the same one or on a second streaming computer.
 
-Displaying live controller inputs on stream is one of the most effective ways to engage viewers during speedruns, fighting games, Souls-likes, and competitive matches.
+- **Any controller.** DualSense, DualShock 4, Xbox, Switch Pro and hundreds more, by SDL's controller
+  database: the buttons come out right on any drawing. **Automatic** draws the controller you hold
+  (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox controller as the Xbox
+  one), or choose PS5, PS4 or Xbox for good.
+- **Free colours** for everybody, each controller in its own real colours: fourteen of the PS5
+  controller, five of the PS4 one, four of the Xbox one.
+- **ControlTogether's controller skins**, our own drawings on all three controllers: one in the spirit
+  of each of ControlTogether's stream looks, a new one every Monday, plus classics and our own
+  materials. They arrive by themselves; no CryptoPad update needed.
+- **One purchase, both apps.** A Ko-fi code or a supporter key works in CryptoPad and ControlTogether
+  alike. Nobody buys twice.
+- **Try a skin on** before you buy it: it shows on CryptoPad's stage, OBS keeps your own look.
+- **Demo mode**: the controller plays by itself while you place it in your scene.
+- **One-click updates** on Windows, macOS and Linux.
+- A clean, transparent overlay page: one browser source, sized as you like, a different controller
+  per scene if you want.
 
-**Crypto90's CryptoPad** is a standalone, ultra-low latency controller visualizer designed for **OBS Studio**, **Streamlabs**, and **Dual-PC streaming rigs**. It captures joystick axes, button presses, trigger values, and d-pad movements directly from any connected game controller via native XInput / DirectInput, broadcasting real-time state telemetry via WebSockets into an OBS Browser Source overlay.
+## Download
 
----
+| System | File | |
+| :--- | :--- | :--- |
+| **Windows 10 / 11** | [`CryptoPad.exe`](https://github.com/Crypto90/CryptoPad/releases/latest/download/CryptoPad.exe) | Start it; nothing to install. |
+| **macOS 11+** (Apple silicon) | [`CryptoPad-macOS.zip`](https://github.com/Crypto90/CryptoPad/releases/latest/download/CryptoPad-macOS.zip) | Unzip, move `CryptoPad.app` to Applications. The first time, right-click it and choose **Open** (the app is not notarised by Apple). |
+| **Linux** (x86-64) | [`CryptoPad-Linux`](https://github.com/Crypto90/CryptoPad/releases/latest/download/CryptoPad-Linux) | `chmod +x CryptoPad-Linux`, then start it. The panel opens in your browser. |
 
-## 🚀 Download Pre-built Executable
+Every release lists its files' SHA-256 sums in `SHA256SUMS.txt`. Older versions:
+[all releases](https://github.com/Crypto90/CryptoPad/releases).
 
-End-users do **not** need Python installed. Standalone Windows executables are compiled automatically via GitHub Actions:
+**Coming from CryptoPad 0.2?** Your skin becomes its controller in the same colour (*Xbox (blue)* is
+the Xbox controller in Blue), and the OBS address stays the same: your scenes keep working.
+0.2 cannot update itself; download 0.3 once, and from then on CryptoPad updates with one click.
 
-| Version | Asset | Direct Download | Platform |
-| :---: | :---: | :---: | :---: |
-| **v0.2.3** *(Latest)* | `CryptoPad.exe` | [**⬇️ Download v0.2.3 Executable**](https://github.com/Crypto90/CryptoPad/releases/download/0.2.3/CryptoPad.exe) | Windows 10 / 11 (64-bit) |
+## Free colours
 
-> 📁 Browse all versions and changelogs in [GitHub Releases](https://github.com/Crypto90/CryptoPad/releases).
+<img src="./docs/screenshots/colours.png" alt="The free colours of each controller" width="760">
 
----
+Each controller in its own real colours, free for everybody, each under its own name:
 
-## ✨ Key Features
+- **PS5:** White, 30th Anniversary, Black, Chroma Indigo, Chroma Pearl, Chroma Teal, Cobalt Blue,
+  Cosmic Red, Galactic Purple, Gray Camouflage, Nova Pink, Starlight Blue, Sterling Silver, Volcanic Red.
+- **PS4:** Black, White, Blue, Red, Dracula.
+- **Xbox:** Black, White, Blue, Dracula.
 
-<table>
-  <tr>
-    <td width="50%">
-      <h3>🔄 Universal Cross-Controller Mapping</h3>
-      Play with an <b>Xbox controller</b> on a <b>PlayStation 4/5</b> skin, or a <b>DualSense</b> on an <b>Xbox</b> skin with zero swapped buttons, inverted axes, or broken D-pads. Includes auto-detection and profile override.
-    </td>
-    <td width="50%">
-      <h3>🎮 12 Handcrafted Gamepad Skins</h3>
-      Includes pixel-perfect vector overlays for <b>Xbox Series X/One</b>, <b>PlayStation 5 (DualSense)</b>, and <b>PlayStation 4 (DualShock 4)</b> in Classic, Dracula, Cosmic Red, Blue, White, and Black editions.
-    </td>
-    <td width="50%">
-      <h3>⚡ Ultra Low-Latency WebSockets</h3>
-      Broadcasts controller telemetry over high-frequency WebSockets (~33Hz) for zero input lag and instant button/trigger feedback on stream.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>🌐 Dual-PC Streaming & LAN Support</h3>
-      Run CryptoPad on your gaming PC while OBS captures the overlay over your local network (<code>http://192.168.x.x:5001</code>) on your dedicated streaming PC.
-    </td>
-    <td width="50%">
-      <h3>🛡️ Safe Dynamic Port Fallback</h3>
-      Automatically scans and selects an open port starting from <code>5001</code> if conflicts occur, preventing crashes and displaying active connection links.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>🕹️ Plug-and-Play Hotplugging</h3>
-      Automatically detects when controllers are connected or disconnected, displaying live hardware name telemetry (e.g. <i>Xbox Wireless Controller</i>, <i>DualSense Wireless Controller</i>).
-    </td>
-    <td width="50%">
-      <h3>🎨 Windows 11 Fluent Dark Slate GUI</h3>
-      Modern desktop manager with live skin preview thumbnails, one-click clipboard URL copying, and an embedded activity diagnostics log.
-    </td>
-  </tr>
-</table>
+Pick one for each controller; with **Automatic** CryptoPad draws the one of the controller you hold.
+Until you pick a PS4 or Xbox colour, that controller is drawn in the one nearest to your PS5 colour.
 
----
+## Controller skins
 
-## 📸 Screenshot
+<img src="./docs/screenshots/skins-xbox.png" alt="A skin on the Xbox controller" width="760">
 
-<div align="center">
-  <img src="./preview.png" alt="CryptoPad Desktop Controller & OBS Stream Scene Preview" width="750px" style="border-radius: 8px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);" />
-</div>
+The skins are the project's own drawings, made for ControlTogether and shared with CryptoPad. Each
+covers the PS5, the PS4 and the Xbox controller, so it follows whichever you hold.
 
----
+- **From our looks**: one in the spirit of each of ControlTogether's stream looks, out on the same day
+  as its look. A new look, and with it a new skin, comes **every Monday**. CryptoPad shows next
+  Monday's as a blurred tease, and the new one appears by itself on its day.
+- **Inspired by classics**: real controllers and colours of their time, never copied: our own names,
+  no logos.
+- **Our own**: materials no controller is made of.
 
-## 🎨 Controller Skin Catalog
+### Getting them
 
-| Controller Family | Available Skins |
+| | | |
+| :--- | :--- | :--- |
+| **One skin** | 3 € on Ko-fi | Yours for good. Each skin card opens its Ko-fi item. |
+| **A look with its skin** | 5 € on Ko-fi | ControlTogether's stream look and its skin in one code. |
+| **Any 4 of your choice** | 9 € on Ko-fi | Pick them in CryptoPad or ControlTogether, one by one, whenever you like. |
+| **Supporter** | from 4 € a month | Every skin, also each new one, while you support the project. |
+
+Enter the code from your order's e-mail under **Supporter & purchases › Bought on Ko-fi**. A supporter
+pastes the supporter key from ControlTogether (Settings › Supporter), or redeems the membership's
+code: its key then comes, and renews, by itself.
+
+- **One purchase, both apps.** The same code works in ControlTogether and in CryptoPad, on up to three
+  computers in all. Skins picked with "any 4" are the code's for good, in both apps.
+- **Lost your code?** CryptoPad asks for a new one, sent to the address of your order.
+- **On three computers already?** Move the code here with a number sent to that address.
+- **Selling or resetting a computer?** *Remove this computer from my purchases* frees its places.
+
+<img src="./docs/screenshots/purchases.png" alt="Supporter key and Ko-fi codes" width="760">
+
+### How it works
+
+- CryptoPad asks ControlTogether's looks server which skins are out today and fetches their files
+  once; they then work offline too. The server never lists a skin before its look's Monday.
+- Each skin file is **signed** by the project. CryptoPad checks it with the project's **public key**
+  and draws only the project's skins, and only a small, safe part of SVG (shapes, gradients,
+  patterns; no text, links, images or scripts). Skin files are signed, not encrypted: nothing to
+  decrypt, and CryptoPad holds no private key.
+- Supporter keys are checked the same way, on your computer, without asking anybody.
+- What is yours is kept in CryptoPad's settings. CryptoPad is open source, so a changed copy could
+  draw any skin: please don't. The skins pay for the project's work; CryptoPad itself stays free.
+
+## Add it to OBS
+
+<img src="./docs/screenshots/overlay.png" alt="The overlay in a scene" width="760">
+
+1. In OBS, under **Sources**, click **+** and choose **Browser**.
+2. Set the **URL** to the address CryptoPad shows at the top: `http://127.0.0.1:5001/`.
+3. Give it a size, for example **800 × 650**. The controller fits any size and keeps its shape.
+4. Done. The page is transparent; the controller fades out while none is connected (you can turn
+   that off under **Setup**).
+
+**OBS on a second computer:** use the network address under **Setup**, for example
+`http://192.168.1.20:5001/`.
+
+**A different controller per scene:** add to the address what this source should show.
+
+| Add | Shows |
 | :--- | :--- |
-| **Xbox (Series X / One / 360)** | `Xbox (Standard)`, `Xbox (blue)`, `Xbox (dracula)`, `Xbox (white)` |
-| **PlayStation 5 (DualSense)** | `PS5 (Standard)`, `PS5 (black)`, `PS5 (cosmic red)` |
-| **PlayStation 4 (DualShock 4)** | `PS4 (Standard)`, `PS4 (blue)`, `PS4 (dracula)`, `PS4 (red)`, `PS4 (white)` |
+| `?shape=xb` | always the Xbox controller (`ds` PS5, `ds4` PS4, `auto` the one you hold) |
+| `?look=colour:Xbox (blue)` | a free colour, such as `PS5 (nova pink)` or `PS4 (red)` |
+| `?look=skin:night-drive` | one of your skins |
+| `?hide=0` | always shown, also with no controller connected |
+| `?margin=40` | room around the controller, in pixels |
 
----
+CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
-## 🎥 OBS Studio Setup Guide
+## Updates
 
-1. Connect your controller to your PC via USB or Bluetooth.
-2. Launch **`CryptoPad.exe`**.
-3. Select your desired controller skin from the list.
-4. In **OBS Studio**, click **`+` (Add Source) -> `Browser`**.
-5. Name the source (e.g., *Gamepad Overlay*).
-6. Set the **URL** to:
-   ```
-   http://127.0.0.1:5001
-   ```
-   > 💡 **Dual-PC Setup:** Use the **LAN URL** displayed in CryptoPad (e.g., `http://192.168.1.150:5001`).
-7. Recommended dimensions:
-   - **Width:** `800`
-   - **Height:** `600` (or `600 x 450`)
-8. Check **"Shutdown source when not visible"** and click **OK**.
+CryptoPad looks for a new version on GitHub when it starts and every six hours (you can turn that off
+under **Setup › Updates**). When there is one, a bar says so: **Update now** downloads it, checks it
+against the release's SHA-256 sums, puts it in place of the old one and starts it again. OBS
+reconnects by itself. Run from the source code, CryptoPad only tells you about it.
 
----
+## What goes where
 
-## 🔄 How It Works
+- **To ControlTogether's looks server** (`gamernova.net/api/psrpt_looks.php`, a single self-hostable
+  PHP file from the ControlTogether project): the request for the list and the files of the skins that
+  are out; and when you redeem or choose, your code with a random token this installation made for
+  itself. No name and no e-mail address (except when you ask for a lost code or to move one); the
+  server keeps no IP addresses and no log.
+- **To GitHub**: the question for CryptoPad's newest release, and its download when you update.
+- **Nowhere**: your supporter key (checked on your computer), your controller's input (only to the
+  overlay on your own computer or network).
 
-```mermaid
-flowchart TD
-    A["Gamepad Input (Buttons / Sticks / Triggers / D-Pad)"] --> B["Pygame Low-Level HID Subsystem"]
-    B -->|Telemetry Capture (~33Hz)| C["CryptoPad Engine"]
-    C --> D["Flask-SocketIO WebSockets Server"]
-    D -->|Real-Time Event Broadcast| E["OBS Studio Browser Source"]
-    
-    E --> F["Jinja2 Controller Template (SVG Elements)"]
-    F --> G["Animate Thumbsticks & Analog Triggers"]
-    F --> H["Highlight Pressed Buttons & D-Pad"]
-    
-    C --> I["Desktop Controller Manager (Tkinter)"]
-    I --> J["Live Skin Preview & Hotplug Status"]
-    I --> K["One-Click Copy URL to Clipboard"]
-```
+The panel (`/app`) and everything that changes a setting answer only on your own computer; the
+overlay page also on your network, for a second streaming computer.
 
----
+## Build it yourself
 
-## 🛠️ Building from Source
-
-### Prerequisites
-
-- **Python 3.8+** (Windows 10 or 11 recommended)
-- Git
-
-### 1. Clone Repository & Install Dependencies
+Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/Crypto90/CryptoPad.git
 cd CryptoPad
-
 pip install -r requirements.txt
-```
-
-### 2. Run Locally
-
-```bash
 python CryptoPad.py
 ```
 
-### 3. Build Standalone Executable
+`python CryptoPad.py --browser` opens the panel in your browser instead of a window;
+`--no-window` opens nothing (the panel is then at `http://127.0.0.1:5001/app`).
 
-**Option A (One-Click Script on Windows):**
-Double-click `build_exe.bat` in the repository root.
+**Tests:** `pip install -r requirements-dev.txt`, then `python -m pytest`. The end-to-end tests run
+CryptoPad against ControlTogether's looks server with throwaway keys; they need PHP and
+`CONTROLTOGETHER_LOOKS_PHP` set to that server file.
 
-**Option B (Manual Terminal Command):**
-```bash
-pyinstaller --onefile --noconsole --name "CryptoPad" --add-data "templates;templates" --add-data "static;static" CryptoPad.py
-```
-The compiled standalone executable will be located in:
-```
-dist/CryptoPad.exe
-```
+**Apps:** `build_exe.bat` on Windows, `./build.sh` on macOS and Linux (PyInstaller, `CryptoPad.spec`).
+GitHub Actions builds all three on every push and publishes them on every tag.
 
----
+<details>
+<summary>How the code is laid out</summary>
 
-## 🤝 Contributing
+| | |
+| :--- | :--- |
+| `CryptoPad.py` | starts it |
+| `cryptopad/app.py` | settings, skins, controller process, web server, window |
+| `cryptopad/gamepad.py` | the controller, through SDL's game controller mapping, in a process of its own |
+| `cryptopad/server.py` | the overlay, the panel and their live updates (server-sent events) |
+| `cryptopad/skinfile.py` | skin files: signature, allowed SVG, pictures |
+| `cryptopad/skins.py`, `looksserver.py` | the skins that are out, codes, choices, supporter keys |
+| `cryptopad/supporter.py`, `keys.py` | supporter keys; the project's public keys |
+| `cryptopad/updater.py` | update check and one-click update |
+| `cryptopad/web/` | the overlay and the panel (HTML, CSS, JS) and the controller pictures |
+| `tests/` | unit tests, the local server's guards, end-to-end purchases |
 
-Contributions, new controller skins, and bug fixes are warmly welcomed!
-1. Fork the repository.
-2. Create your feature branch (`git checkout -b feature/amazing-controller-skin`).
-3. Commit your changes (`git commit -m 'Add amazing controller skin'`).
-4. Push to the branch (`git push origin feature/amazing-controller-skin`).
-5. Open a Pull Request.
+</details>
 
----
+## Licence
 
-## ☕ Support the Developer
+CryptoPad's code is under the [MIT licence](./LICENSE). The controller pictures keep their own notice
+([`cryptopad/web/pad/NOTICE.md`](./cryptopad/web/pad/NOTICE.md): vectorised DualSense and DualShock 4
+designs © CrazyGrape 2021, CC BY 3.0 US). The general designs of the controllers and their logos
+belong to Sony Interactive Entertainment and Microsoft. The controller skins are the project's
+artwork, downloaded at run time and licensed by the text inside each file, not by the MIT licence.
 
-If CryptoPad powers your stream overlays and controller visualizer, please consider buying me a coffee:
+## Play together
 
-<div align="center">
+CryptoPad's skins come from **[ControlTogether](https://github.com/Crypto90/ControlTogether)**: play
+your console or computer games together over the internet, with friends in the browser or the app,
+and the same skins for everybody in your session.
 
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Donate-orange?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/crypto90)
-
-</div>
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License**. See the [LICENSE](./LICENSE) file for details.
+If CryptoPad is on your stream, a coffee keeps it going: [ko-fi.com/crypto90](https://ko-fi.com/crypto90) ♥

@@ -1,0 +1,636 @@
+// CryptoPad's panel: your controller on the stage, the free colours, the skins, purchases, OBS.
+
+import { Pad, SHAPE_NAMES, fetchDrawing, listen, shapeFor } from './pad.js';
+
+const TOKEN = document.querySelector('meta[name="cryptopad-token"]').content;
+const $ = (id) => document.getElementById(id);
+
+const FAMILIES = [
+  { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, out on the same day as its look. A new one comes every Monday.' },
+  { key: 'classic', title: 'Inspired by classics', note: 'Real controllers and colours of their time, never copied: our own names, no logos.' },
+  { key: 'own', title: 'Our own', note: 'Materials no controller is made of.' },
+];
+
+let S = null;              // the state from /api/state
+let padState = null;       // the controller's live state
+let trying = '';           // a skin tried on (not yours), on the stage only
+let stagePad = null;
+let stageKey = '';
+let lastKind = 0;
+let padFrame = 0;
+
+// ------------------------------------------------------------------ small helpers
+
+function h(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (k === 'style') Object.assign(node.style, v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
+async function api(path, body) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CryptoPad': TOKEN },
+    body: JSON.stringify(body || {}),
+  });
+  try {
+    return await r.json();
+  } catch (e) {
+    return { ok: false, text: 'CryptoPad gave no answer (HTTP ' + r.status + ').' };
+  }
+}
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.hidden = false;
+  t.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    t.classList.remove('on');
+    setTimeout(() => { t.hidden = true; }, 250);
+  }, 2600);
+}
+
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const area = h('textarea', { style: { position: 'fixed', opacity: '0' } });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    document.execCommand('copy');
+    area.remove();
+  }
+  toast('Copied: ' + text);
+}
+
+function confirmBox({ kicker = '', title, text, yes = 'Yes', no = 'Not now', danger = false }) {
+  const d = $('confirm');
+  $('confirm-kicker').textContent = kicker;
+  $('confirm-title').textContent = title;
+  $('confirm-text').textContent = text;
+  $('confirm-yes').textContent = yes;
+  $('confirm-no').textContent = no;
+  $('confirm-yes').classList.toggle('danger', danger);
+  $('confirm-yes').classList.toggle('primary', !danger);
+  return new Promise((resolve) => {
+    d.addEventListener('close', () => resolve(d.returnValue === 'yes'), { once: true });
+    d.showModal();
+  });
+}
+
+function shapeNow() {
+  return shapeFor(S ? S.shape : '', lastKind);
+}
+
+function skinById(id) {
+  return S ? S.skins.find((s) => s.id === id) : null;
+}
+
+// ------------------------------------------------------------------ the stage
+
+function fitStage() {
+  if (!stagePad) return;
+  const box = $('stage-pad');
+  stagePad.fit(box.clientWidth - 48, box.clientHeight - 40);
+}
+
+async function drawStage() {
+  if (!S) return;
+  const shape = shapeNow();
+  const look = trying ? 'skin:' + trying : S.look;
+  const key = shape + '|' + look;
+  if (key === stageKey) return;
+  stageKey = key;
+  const drawing = await fetchDrawing(shape, look, trying ? TOKEN : '');
+  if (key !== stageKey) return;
+  const pad = new Pad(drawing);
+  pad.update(padState);
+  $('stage-pad').replaceChildren(pad.el);
+  stagePad = pad;
+  fitStage();
+}
+
+function renderTrying() {
+  const box = $('trying');
+  const skin = trying ? skinById(trying) : null;
+  box.hidden = !skin;
+  $('stage').classList.toggle('is-trying', !!skin);
+  if (!skin) return;
+  $('trying-title').textContent = 'Trying on ' + skin.name;
+  $('trying-text').textContent = 'Not yours yet: OBS keeps showing your own look.';
+  const actions = [h('a', { class: 'button kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: '3 € on Ko-fi' })];
+  if (skin.lookKofiUrl) actions.push(h('a', { class: 'button', href: skin.lookKofiUrl, target: '_blank', rel: 'noopener', text: 'With its look 5 €' }));
+  const credit = S.credits[0];
+  if (credit) actions.push(h('button', { class: 'button primary', type: 'button', text: 'Choose with your code', onclick: () => chooseSkin(skin) }));
+  actions.push(h('button', { class: 'button ghost', type: 'button', text: 'Back to mine', onclick: () => tryOn('') }));
+  $('trying-actions').replaceChildren(...actions);
+}
+
+function tryOn(id) {
+  trying = id;
+  renderTrying();
+  drawStage();
+  renderSkins();
+}
+
+function renderNow() {
+  const look = S.look;
+  let title;
+  let sub;
+  let badge;
+  if (look.startsWith('skin:')) {
+    const skin = skinById(look.slice(5));
+    title = skin ? skin.name : look.slice(5);
+    sub = skin && skin.lookName ? 'Skin from the look ' + skin.lookName : 'Controller skin';
+    badge = S.supporter.valid && !(skin && skin.bought) ? 'Supporter' : 'Yours';
+  } else {
+    const now = S.colourNow[shapeNow()];
+    title = colourOf(now.folder).name;
+    sub = now.follows ? 'Free colour, the nearest to your PS5 colour' : 'Free colour';
+    badge = 'Free';
+  }
+  const shape = shapeNow();
+  $('now').replaceChildren(
+    h('div', { class: 'now-text' },
+      h('span', { class: 'now-kicker', text: 'In OBS now' }),
+      h('strong', { text: title }),
+      h('span', { class: 'now-sub', text: sub + ' · on the ' + SHAPE_NAMES[shape] + ' controller' })),
+    h('span', { class: 'pill ' + (badge === 'Free' ? 'pill-free' : 'pill-own'), text: badge }));
+}
+
+function renderShape() {
+  for (const b of $('shape').querySelectorAll('button')) {
+    const on = b.dataset.shape === S.shape;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  const held = padState && padState.connected ? SHAPE_NAMES[shapeFor('', padState.kind)] : '';
+  $('shape-note').textContent = S.shape
+    ? `Always the ${SHAPE_NAMES[S.shape]} controller, whatever you hold.`
+    : held ? `Automatic: the controller you hold, now the ${held} one. Any other is drawn as a PS5 one.`
+      : 'Automatic: the controller you hold. Any other is drawn as a PS5 one.';
+}
+
+// ------------------------------------------------------------------ header and status
+
+function renderStatus() {
+  const box = $('status');
+  const p = padState || {};
+  let text;
+  let mode;
+  if (S && S.demo) {
+    text = 'Demo: the controller plays by itself';
+    mode = 'demo';
+  } else if (S && S.error) {
+    text = S.error;
+    mode = 'error';
+  } else if (p.connected) {
+    text = p.name || 'Controller';
+    mode = 'on';
+  } else {
+    text = 'No controller connected';
+    mode = 'off';
+  }
+  box.dataset.mode = mode;
+  box.querySelector('.status-text').textContent = text;
+}
+
+// ------------------------------------------------------------------ free colours
+
+const COLOUR_SECTIONS = [
+  { shape: 'ds', title: 'PS5 controller', note: 'Fourteen colours of the PS5 controller.' },
+  { shape: 'ds4', title: 'PS4 controller', note: 'The PS4 controller in its five colours.' },
+  { shape: 'xb', title: 'Xbox controller', note: 'The Xbox controller in its four colours.' },
+];
+
+function colourOf(folder) {
+  for (const list of Object.values(S.palette)) {
+    const c = list.find((x) => x.folder === folder);
+    if (c) return c;
+  }
+  return { folder, name: folder };
+}
+
+function colourCard(shape, colour) {
+  const now = S.colourNow[shape];
+  const inUse = S.look === 'colours' && now.folder === colour.folder;
+  const pad = new Pad({ kind: 'colour', shape, folder: colour.folder });
+  const pic = h('div', { class: 'card-pic' }, pad.el);
+  requestAnimationFrame(() => pad.fit(pic.clientWidth - 16, pic.clientHeight - 12));
+  const tag = inUse ? (now.follows ? 'In use · nearest' : 'In use') : 'Use · free';
+  return h('button', {
+    class: 'pick' + (inUse ? ' in-use' : ''), type: 'button', 'aria-pressed': inUse ? 'true' : 'false',
+    title: `The ${SHAPE_NAMES[shape]} controller in ${colour.name}`,
+    onclick: () => pickColour(shape, colour.folder),
+  }, pic, h('div', { class: 'card-foot column' },
+    h('span', { class: 'card-name', text: colour.name }),
+    h('span', { class: 'card-tag', text: tag })));
+}
+
+function renderColours() {
+  const shapeHere = shapeNow();
+  const ordered = [...COLOUR_SECTIONS].sort((a, b) => (b.shape === shapeHere) - (a.shape === shapeHere));
+  const sections = ordered.map((sec) => {
+    const now = S.colourNow[sec.shape];
+    let note = sec.note;
+    let follow = null;
+    if (sec.shape !== 'ds') {
+      if (now.follows) note += ` Until you pick one, it is the one nearest to your PS5 colour: now ${colourOf(now.folder).name}.`;
+      else {
+        note += ' Your own pick.';
+        follow = h('button', { class: 'link-small as-link', type: 'button', text: 'Follow my PS5 colour instead',
+          onclick: () => pickColour(sec.shape, '') });
+      }
+    }
+    return h('section', { class: 'family colour-family' + (sec.shape === shapeHere ? ' here' : '') },
+      h('div', { class: 'section-head' },
+        h('h2', {}, sec.title, sec.shape === shapeHere ? h('span', { class: 'count', text: 'drawn now' }) : null),
+        h('p', {}, note, follow ? ' ' : '', follow)),
+      h('div', { class: 'grid colours' }, S.palette[sec.shape].map((c) => colourCard(sec.shape, c))));
+  });
+  $('colours').replaceChildren(...sections);
+}
+
+async function pickColour(shape, folder) {
+  if (trying) {
+    trying = '';
+    renderTrying();
+  }
+  const r = await api('/api/settings', { colour: { shape, folder } });
+  if (r.ok === false) toast(r.text);
+}
+
+// ------------------------------------------------------------------ skins
+
+function teaserCard(n) {
+  return h('div', { class: 'pick teaser', 'aria-label': `A skin with next week's look, ${n.date}. A hint: ${n.hint}` },
+    h('div', { class: 'card-pic' },
+      h('div', { class: 'tease', style: { backgroundImage: `url("${n.tease}")` } }),
+      h('span', { class: 'ribbon', text: 'Coming ' + n.weekday }),
+      h('span', { class: 'question', text: '?' })),
+    h('div', { class: 'card-foot column' },
+      h('span', { class: 'card-name', text: 'With next week\'s look' }),
+      h('span', { class: 'hint', text: n.hint }),
+      h('span', { class: 'card-tag', text: n.date + ' · ' + (S.supporter.valid ? 'yours ' + n.when : n.when) })));
+}
+
+function skinCard(skin, shape) {
+  const look = 'skin:' + skin.id;
+  const inUse = S.look === look;
+  const credit = S.credits[0];
+  const pic = h('div', { class: 'card-pic' });
+  if (skin.here) {
+    pic.append(h('img', { src: `/sprite/${encodeURIComponent(skin.id)}/${skin.version}/${shape}/rest.svg`, alt: '', loading: 'lazy', decoding: 'async' }));
+  } else pic.append(h('span', { class: 'fetching', text: 'Fetching…' }));
+  if (skin.new) pic.append(h('span', { class: 'ribbon new', text: 'New' }));
+  if (trying === skin.id) pic.append(h('span', { class: 'ribbon trying', text: 'On the stage' }));
+  let actions;
+  if (skin.owned) {
+    actions = h('button', { class: 'button small' + (inUse ? ' on' : ' primary'), type: 'button', disabled: inUse || !skin.here,
+      text: inUse ? 'In use' : 'Use', onclick: (e) => { e.stopPropagation(); useLook(look); } });
+  } else if (credit) {
+    actions = h('button', { class: 'button small primary', type: 'button', text: 'Choose with your code',
+      onclick: (e) => { e.stopPropagation(); chooseSkin(skin); } });
+  } else {
+    actions = h('span', { class: 'buy' },
+      h('a', { class: 'button small kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: '3 € on Ko-fi', onclick: (e) => e.stopPropagation() }),
+      skin.lookKofiUrl ? h('a', { class: 'link-small', href: skin.lookKofiUrl, target: '_blank', rel: 'noopener', text: 'with its look 5 €',
+        title: `The look ${skin.lookName} and this skin together for 5 €: the look's item on Ko-fi, "With its controller skin".`,
+        onclick: (e) => e.stopPropagation() }) : null);
+  }
+  const sub = skin.family === 'look' && skin.lookName ? 'From ' + skin.lookName : (skin.about || '');
+  return h('div', {
+    class: 'pick skin' + (inUse ? ' in-use' : '') + (skin.owned ? ' owned' : ''),
+    tabindex: '0', role: 'button', title: skin.about || skin.name,
+    'aria-label': skin.name + (skin.owned ? (inUse ? ', in use' : ', yours') : ', try it on'),
+    onclick: () => (skin.owned ? useLook(look) : tryOn(trying === skin.id ? '' : skin.id)),
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
+  }, pic, h('div', { class: 'card-foot column' },
+    h('div', { class: 'card-line' }, h('span', { class: 'card-name', text: skin.name }),
+      skin.owned ? h('span', { class: 'pill pill-own small', text: skin.bought ? 'Yours' : 'Supporter' }) : null),
+    h('span', { class: 'card-sub', text: sub }),
+    actions));
+}
+
+function renderOffer() {
+  const box = $('offer');
+  if (S.supporter.valid) {
+    box.replaceChildren(h('div', { class: 'offer-text' },
+      h('h2', { text: 'Every skin is yours' }),
+      h('p', { text: `Thank you for supporting the project! Your key runs until ${S.supporter.until}: every skin, also each new Monday's, is yours in CryptoPad and in ControlTogether.` })));
+    box.classList.add('supporter');
+    return;
+  }
+  box.classList.remove('supporter');
+  box.replaceChildren(
+    h('div', { class: 'offer-text' },
+      h('h2', { text: 'Controller skins' }),
+      h('p', { text: 'Every skin covers the PS5, the PS4 and the Xbox controller. 3 € each on Ko-fi and yours for good, any four of your choice 9 €, or every one while you\'re a supporter. Bought one for ControlTogether? The same code works here.' })),
+    h('div', { class: 'offer-actions' },
+      h('button', { class: 'button primary', type: 'button', text: 'Redeem a code', onclick: () => showTab('purchases', 'code') }),
+      h('a', { class: 'button', href: S.links.anyFour, target: '_blank', rel: 'noopener', text: 'Any 4 for 9 €' }),
+      h('a', { class: 'button ghost', href: S.links.support, target: '_blank', rel: 'noopener', text: 'Become a supporter' })));
+}
+
+function renderCredits() {
+  $('credits').replaceChildren(...S.credits.map((c) => h('div', { class: 'credit' },
+    h('strong', { text: c.left === 1 ? 'One skin to choose' : c.left + ' skins to choose' }),
+    h('span', { text: `From your code ending in ${c.code}. Pick any skin below that is not yours yet: try it on first, then "Choose with your code". A choice is for good, in both apps.` }))));
+}
+
+function renderSkins() {
+  if (!S) return;
+  const shape = shapeNow();
+  const blocks = [];
+  for (const fam of FAMILIES) {
+    const list = S.skins.filter((s) => s.family === fam.key);
+    const cards = list.map((s) => skinCard(s, shape));
+    if (fam.key === 'look' && S.next) cards.unshift(teaserCard(S.next));
+    if (!cards.length) continue;
+    const owned = list.filter((s) => s.owned).length;
+    blocks.push(h('section', { class: 'family' },
+      h('div', { class: 'section-head' },
+        h('h2', {}, fam.title, h('span', { class: 'count', text: S.supporter.valid ? `${list.length}, all yours` : `${owned} of ${list.length} yours` })),
+        h('p', { text: fam.note })),
+      h('div', { class: 'grid skins' }, cards)));
+  }
+  if (!blocks.length) {
+    blocks.push(h('div', { class: 'empty' },
+      h('h2', { text: S.fetching ? 'Fetching the skins…' : 'No skins here yet' }),
+      h('p', { text: S.fetching ? 'They come from ControlTogether\'s server, once, and then work offline too.' : 'CryptoPad fetches them from ControlTogether\'s server when it can reach it.' })));
+  }
+  $('skins').replaceChildren(...blocks);
+  const p = $('skins-problem');
+  p.hidden = !S.problem;
+  p.replaceChildren(S.problem ? S.problem + ' ' : '', S.problem ? h('button', { class: 'button small', type: 'button', text: 'Try again', onclick: () => api('/api/refresh') }) : '');
+  const fresh = S.skins.filter((s) => s.new).length;
+  $('skins-badge').hidden = !fresh;
+  $('skins-badge').textContent = fresh ? fresh + ' new' : '';
+}
+
+async function useLook(look) {
+  if (trying) {
+    trying = '';
+    renderTrying();
+  }
+  const r = await api('/api/settings', { look });
+  if (r.ok === false) toast(r.text);
+}
+
+async function chooseSkin(skin) {
+  const credit = S.credits[0];
+  if (!credit) return;
+  const yes = await confirmBox({
+    kicker: 'Skins to choose', title: `Choose ${skin.name}?`, yes: 'Choose it',
+    text: `It takes one of the skins to choose of your code ending in ${credit.code}, and becomes yours for good, on all the computers of that code, in ControlTogether too. This can't be changed.`,
+  });
+  if (!yes) return;
+  const r = await api('/api/choose', { code: credit.code, skin: skin.id });
+  toast(r.text);
+  if (r.ok) {
+    trying = '';
+    renderTrying();
+    await api('/api/settings', { look: 'skin:' + skin.id });
+  }
+}
+
+// ------------------------------------------------------------------ purchases
+
+function renderPurchases() {
+  const k = S.supporter;
+  const res = $('key-result');
+  if (!res.dataset.fresh) {
+    res.textContent = k.state === 'none' ? 'No supporter key on this computer.' : k.text + (S.supporterFromCode && k.valid ? ' It renews by itself while your membership runs.' : '');
+    res.className = 'result ' + (k.valid ? 'good' : k.state === 'none' ? '' : 'bad');
+  }
+  $('key').placeholder = k.state === 'none' ? 'psrpt-s1.…' : 'A key is saved · paste another to replace it';
+  $('support-link').href = S.links.support;
+  $('codes-here').textContent = S.codes.length ? 'Codes on this computer: ' + S.codes.map((c) => '…' + c).join(', ') : '';
+  for (const b of document.querySelectorAll('.form-card button[type="submit"], #release')) b.disabled = !!S.busy;
+}
+
+function bindForm(formId, path, fields, resultId, after) {
+  $(formId).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = {};
+    for (const [name, id] of Object.entries(fields)) body[name] = $(id).value;
+    const out = $(resultId);
+    out.textContent = 'One moment…';
+    out.className = 'result';
+    const r = await api(path, body);
+    out.textContent = r.text || (r.ok ? 'Done.' : 'That did not work.');
+    out.className = 'result ' + (r.ok ? 'good' : 'bad');
+    out.dataset.fresh = '1';
+    setTimeout(() => { delete out.dataset.fresh; }, 15000);
+    if (after) after(r);
+  });
+}
+
+// ------------------------------------------------------------------ OBS
+
+function renderObs() {
+  $('top-url').textContent = S.urls.local;
+  $('url-local').textContent = S.urls.local;
+  $('lan-card').hidden = !S.urls.lan;
+  if (S.urls.lan) $('url-lan').textContent = S.urls.lan;
+  $('hide-idle').checked = S.hideIdle;
+  $('demo').checked = S.demo;
+  const devices = (S.pad && S.pad.devices) || [];
+  $('devices-card').hidden = devices.length < 2;
+  if (devices.length > 1) {
+    const sel = $('device');
+    sel.replaceChildren(...devices.map((d) => h('option', { value: String(d.id), text: d.name, selected: d.id === S.pad.device })));
+  }
+}
+
+// ------------------------------------------------------------------ updates
+
+function renderUpdate() {
+  const u = S.update;
+  const bar = $('update-bar');
+  if (!u) {
+    bar.hidden = true;
+    $('updates-card').hidden = true;
+    return;
+  }
+  const r = u.release;
+  bar.hidden = !r && u.phase !== 'failed';
+  bar.classList.toggle('failed', u.phase === 'failed');
+  const prog = $('update-progress');
+  prog.hidden = !(u.phase === 'downloading' || u.phase === 'installing');
+  prog.firstElementChild.style.width = Math.round((u.progress || 0) * 100) + '%';
+  const actions = [];
+  if (r) {
+    $('update-title').textContent = `CryptoPad ${r.version} is out`;
+    let sub = `You have ${u.current}.`;
+    if (u.phase === 'downloading') sub = `Downloading ${Math.round((u.progress || 0) * 100)}%…`;
+    else if (u.phase === 'installing') sub = 'Putting it in place…';
+    else if (u.phase === 'restarting') sub = 'Starting the new version…';
+    else if (u.phase === 'failed') sub = u.problem;
+    else if (!u.oneClick) sub += ' ' + u.whyNot;
+    else sub += ' One click updates it and starts it again; OBS reconnects by itself.';
+    $('update-sub').textContent = sub;
+    if (r.notes) actions.push(h('button', { class: 'button ghost small', type: 'button', text: "What's new", onclick: () => showNotes(r) }));
+    const busy = ['downloading', 'installing', 'restarting'].includes(u.phase);
+    if (u.oneClick && r.download) {
+      actions.push(h('button', { class: 'button primary small', type: 'button', disabled: busy, text: u.phase === 'failed' ? 'Try again' : 'Update now', onclick: installUpdate }));
+    } else actions.push(h('a', { class: 'button primary small', href: r.url, target: '_blank', rel: 'noopener', text: 'Download' }));
+  }
+  $('update-actions').replaceChildren(...actions);
+  $('update-auto').checked = u.auto;
+  let text = `This is CryptoPad ${u.current}. `;
+  if (u.checking) text += 'Looking for a new version…';
+  else if (u.problem && u.phase !== 'failed') text += u.problem;
+  else if (r) text += `Version ${r.version} is out: see the bar at the top.`;
+  else if (u.checked) text += 'It is the newest version.';
+  else text += u.auto ? 'It looks for new versions on GitHub every few hours.' : 'It looks for new versions only when you ask.';
+  $('updates-text').textContent = text;
+}
+
+function showNotes(r) {
+  $('notes-title').textContent = 'CryptoPad ' + r.version;
+  $('notes').textContent = r.notes;
+  $('notes-dialog').showModal();
+}
+
+async function installUpdate() {
+  const r = await api('/api/update/install');
+  if (!r.ok) toast(r.text);
+}
+
+// ------------------------------------------------------------------ tabs
+
+function showTab(name, focus) {
+  for (const b of document.querySelectorAll('.tabs button')) {
+    const on = b.dataset.tab === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  for (const p of document.querySelectorAll('.panel')) p.hidden = p.dataset.panel !== name;
+  if (focus) $(focus).focus();
+  localStorage.setItem('cryptopad-tab', name);
+}
+
+// ------------------------------------------------------------------ the log
+
+function addLog(line) {
+  const row = h('div', { class: 'log-line ' + line.level }, h('time', { text: line.time }), h('span', { text: line.text }));
+  const log = $('log');
+  log.append(row);
+  while (log.childNodes.length > 200) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+  $('activity-last').textContent = line.text;
+  $('activity-toggle').dataset.level = line.level;
+}
+
+// ------------------------------------------------------------------ everything
+
+async function load() {
+  const r = await fetch('/api/state', { cache: 'no-store' });
+  S = await r.json();
+  if (trying && !skinById(trying)) trying = '';
+  if (S.pad && S.pad.kind) lastKind = S.pad.kind;
+  $('version').textContent = 'Version ' + S.version + ' · controller overlay for OBS';
+  renderStatus();
+  renderShape();
+  renderNow();
+  renderColours();
+  renderOffer();
+  renderCredits();
+  renderSkins();
+  renderPurchases();
+  renderObs();
+  renderTrying();
+  renderUpdate();
+  await drawStage();
+}
+
+let loadTimer = 0;
+function reload() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(load, 120);
+}
+
+function wire() {
+  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => showTab(b.dataset.tab));
+  for (const b of $('shape').querySelectorAll('button')) {
+    b.addEventListener('click', () => api('/api/settings', { shape: b.dataset.shape }));
+  }
+  $('demo').addEventListener('change', (e) => api('/api/settings', { demo: e.target.checked }));
+  $('hide-idle').addEventListener('change', (e) => api('/api/settings', { hideIdle: e.target.checked }));
+  $('device').addEventListener('change', (e) => api('/api/settings', { device: Number(e.target.value) }));
+  $('copy-top').addEventListener('click', () => copy(S.urls.local));
+  for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => copy($(b.dataset.copy).textContent));
+  $('activity-toggle').addEventListener('click', () => {
+    const log = $('log');
+    log.hidden = !log.hidden;
+    $('activity-toggle').setAttribute('aria-expanded', log.hidden ? 'false' : 'true');
+    log.scrollTop = log.scrollHeight;
+  });
+  bindForm('key-form', '/api/supporter', { key: 'key' }, 'key-result', (r) => { if (r.ok) $('key').value = ''; });
+  bindForm('redeem-form', '/api/redeem', { code: 'code' }, 'redeem-result', (r) => {
+    if (r.ok) $('code').value = '';
+    if (r.code === 'full') {
+      $('move-card').open = true;
+      $('move-code').value = $('code').value;
+    }
+  });
+  bindForm('lost-form', '/api/lost', { email: 'lost-email' }, 'lost-result');
+  bindForm('move-form', '/api/move', { code: 'move-code', email: 'move-email' }, 'move-result');
+  bindForm('move-confirm-form', '/api/move_confirm', { code: 'move-code', number: 'move-number' }, 'move-result');
+  $('release').addEventListener('click', async () => {
+    const yes = await confirmBox({
+      kicker: 'Supporter & purchases', title: 'Remove this computer from your purchases?', danger: true, yes: 'Remove it',
+      text: 'Its places on your codes go free for another computer, and the skins you bought leave this one. You can redeem your codes again later, while they have a free place.',
+    });
+    if (!yes) return;
+    const r = await api('/api/release');
+    $('release-result').textContent = r.text;
+    $('release-result').className = 'result ' + (r.ok ? 'good' : 'bad');
+  });
+  $('update-check').addEventListener('click', () => api('/api/update/check'));
+  $('update-auto').addEventListener('change', (e) => api('/api/update/auto', { on: e.target.checked }));
+  new ResizeObserver(fitStage).observe($('stage-pad'));
+}
+
+wire();
+showTab(localStorage.getItem('cryptopad-tab') || 'colours');
+fetch('/api/log', { cache: 'no-store' }).then((r) => r.json()).then((lines) => lines.forEach(addLog)).catch(() => {});
+listen({
+  pad(p) {
+    padState = p;
+    if (!padFrame) {
+      padFrame = requestAnimationFrame(() => {
+        padFrame = 0;
+        if (stagePad) stagePad.update(padState);
+      });
+    }
+    if (p.kind && p.kind !== lastKind) {
+      lastKind = p.kind;
+      if (S && !S.shape) {
+        drawStage();
+        renderColours();
+        renderSkins();
+        renderNow();
+        renderShape();
+      }
+    }
+    renderStatus();
+  },
+  state: reload,
+  look: reload,
+  log: addLog,
+});
+load();

@@ -1,35 +1,42 @@
-# 🎮 CryptoPad v0.2.3 — Standalone Stability & PyInstaller Runtime Fixes
+# CryptoPad 0.3.0: new from the ground up, with free colours and controller skins
 
-CryptoPad v0.2.3 resolves critical startup and runtime errors present in standalone executables. It fixes the missing Flask-SocketIO Engine.IO threading driver and bundles the missing `datetime` logger module, ensuring that `CryptoPad.exe` launches instantly and operates reliably without requiring any local Python installation.
+CryptoPad is rebuilt: a new panel, one overlay page for OBS, every controller by SDL's mapping,
+Windows, macOS and Linux, and from now on updates with one click.
 
----
+### New
 
-### 🛠️ Bug Fixes & Stability Improvements
+- **Free colours** for everybody, each controller in its own real colours: 14 of the PS5 controller,
+  5 of the PS4 one, 4 of the Xbox one. Pick one for each; Automatic draws the one you hold.
+- **ControlTogether's controller skins** in CryptoPad: one for each of ControlTogether's stream looks,
+  a new one every Monday (next Monday's teased), plus classics and our own. They arrive by
+  themselves, with no CryptoPad update. Try one on before you buy it.
+- **One purchase, both apps:** the same Ko-fi codes (a skin 3 €, a look with its skin 5 €, any 4 of
+  your choice 9 €) and supporter keys work in CryptoPad and in ControlTogether.
+- **Automatic controller shape:** the controller you hold is drawn as itself; or choose PS5, PS4 or Xbox.
+- **Demo mode:** the controller plays by itself while you set up your scene.
+- **Updates:** CryptoPad tells you about a new version and installs it with one click.
+- **macOS and Linux** builds next to the Windows one.
 
-#### 1. 🔌 Engine.IO Threading Driver Bundling
-- **Fixed Startup Crash**: Resolves `ValueError: Invalid async_mode specified` when initializing `SocketIO(app, cors_allowed_origins="*", async_mode='threading')`.
-- **Automatic Driver Inclusion**: Because `python-engineio` dynamically loads drivers at runtime via `importlib.import_module('engineio.async_drivers.' + mode)`, PyInstaller previously omitted it from standalone builds.
-- **Top-Level Driver Import**: Added `import engineio.async_drivers.threading` to `CryptoPad.py` and updated build configurations with `--hidden-import "engineio.async_drivers.threading"`.
+### Better
 
-#### 2. 📝 Missing `datetime` Logger Module Fix
-- **Fixed Startup Crash**: Resolves `NameError: name 'datetime' is not defined` inside `App.log()`, which previously caused the application window to crash on initialization when writing the startup banner to the console.
-- **Explicit Import Added**: Imported `datetime` at the top level of `CryptoPad.py`.
+- Controllers through SDL's game controller database (DualSense, DualShock 4, Xbox, Switch Pro and
+  many more): the right buttons on any drawing, the touchpad click, hot-plugging, a choice when
+  several are connected.
+- The overlay fits any browser source size, is transparent, works offline (no CDN) and fades out
+  while no controller is connected. Per-scene options in its address (`?shape=`, `?look=`, `?hide=`).
+- The panel only answers on your own computer; the overlay also on your network for a second
+  streaming PC.
 
-#### 3. ⚡ WebSocket Backend & Packaging Modernization
-- **Explicit WebSocket Dependency**: Added `simple-websocket>=1.0.0` to `requirements.txt` and `CryptoPad.spec` for low-latency WebSocket streaming.
-- **Spec & Asset Bundling**: Added `templates` and `static` directories to PyInstaller `datas` and bundled the application icon (`icon.ico`).
-- **Python 3.12+ Syntax Compatibility**: Converted docstrings to raw string format (`r"""..."""`) to eliminate `SyntaxWarning: invalid escape sequence '\C'`.
+### From 0.2
 
----
+Your skin becomes its controller in the same colour, and the OBS address stays the same. 0.2 cannot update
+itself: download 0.3 once.
 
-### 📦 Standalone Executable Download
+### Downloads
 
-| Asset | Size | Operating System | Description |
-| :--- | :--- | :--- | :--- |
-| [**`CryptoPad.exe`**](https://github.com/Crypto90/CryptoPad/releases/download/0.2.3/CryptoPad.exe) | ~29 MB | Windows 10 / 11 (64-bit) | Standalone portable executable. No Python installation required. |
-
-### 🚀 Quick Start
-1. Download and run `CryptoPad.exe`.
-2. Connect your Xbox, PlayStation, or Switch controller.
-3. Select your desired skin from the **Template** dropdown.
-4. Copy the OBS URL (`http://localhost:5001`) and paste it into an **OBS Studio Browser Source** (Width: `800`, Height: `600`).
+| File | System |
+| :--- | :--- |
+| `CryptoPad.exe` | Windows 10 / 11 |
+| `CryptoPad-macOS.zip` | macOS 11+ on Apple silicon (first start: right-click › Open) |
+| `CryptoPad-Linux` | Linux x86-64 (`chmod +x`, the panel opens in the browser) |
+| `SHA256SUMS.txt` | the files' checksums |
