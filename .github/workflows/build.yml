@@ -55,6 +55,25 @@ jobs:
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/CryptoPad.app dist/CryptoPad-macOS.zip
 
+      - name: File details (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $v = (Get-Item dist/CryptoPad.exe).VersionInfo
+          $v | Format-List CompanyName, ProductName, FileDescription, ProductVersion, LegalCopyright
+          if ($v.CompanyName -ne 'GamerNova.net') { throw "CompanyName is '$($v.CompanyName)'" }
+          $want = (Select-String -Path cryptopad/__init__.py -Pattern 'VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($v.ProductVersion -ne $want) { throw "ProductVersion is '$($v.ProductVersion)', not $want" }
+          Add-Type -AssemblyName System.Drawing
+          [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path dist/CryptoPad.exe)).ToBitmap().Save("$PWD/exe-icon.png")
+
+      - name: Icon of the exe (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-icon
+          path: exe-icon.png
+
       - name: Start check
         shell: bash
         run: |

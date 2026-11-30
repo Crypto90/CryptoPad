@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2134"/>
+      <stop offset="1" stop-color="#0a0c13"/>
+    </linearGradient>
+    <radialGradient id="tileLight" cx="0.28" cy="0.12" r="0.75">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity="0.22"/>
+      <stop offset="0.55" stop-color="#7c5cff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tileLight2" cx="0.85" cy="0.95" r="0.6">
+      <stop offset="0" stop-color="#00d2ff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#00d2ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="body" x1="0.12" y1="0.1" x2="0.88" y2="0.95">
+      <stop offset="0" stop-color="#b48cff"/>
+      <stop offset="0.5" stop-color="#7a7bff"/>
+      <stop offset="1" stop-color="#00d2ff"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/>
+      <stop offset="0.38" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="cap" cx="0.42" cy="0.36" r="0.7">
+      <stop offset="0" stop-color="#3a4160"/>
+      <stop offset="1" stop-color="#151927"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <filter id="shadow" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+    <path id="pad" d="M512 345C440 345 360 318 300 322C215 328 168 380 150 470L118 640C104 720 150 790 222 790C268 790 296 768 318 730L352 668C366 642 388 630 418 630L606 630C636 630 658 642 672 668L706 730C728 768 756 790 802 790C874 790 920 720 906 640L874 470C856 380 809 328 724 322C664 318 584 345 512 345Z"/>
+    <clipPath id="padClip"><use href="#pad"/></clipPath>
+  </defs>
+
+  <rect width="1024" height="1024" rx="232" fill="url(#tile)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#tileLight)"/>
+  <rect width="1024" height="1024" rx="232" fill="url(#tileLight2)"/>
+  <rect x="5" y="5" width="1014" height="1014" rx="227" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="10"/>
+
+  <g transform="translate(0 -38)">
+    <ellipse cx="512" cy="808" rx="330" ry="34" fill="#000000" opacity="0.55" filter="url(#shadow)"/>
+    <use href="#pad" fill="url(#body)" opacity="0.55" filter="url(#soft)"/>
+    <use href="#pad" fill="url(#body)"/>
+    <g clip-path="url(#padClip)">
+      <rect x="100" y="300" width="824" height="260" fill="url(#sheen)"/>
+      <path d="M100 760 C300 700 724 700 924 760 L924 820 L100 820 Z" fill="#000000" opacity="0.12"/>
+    </g>
+    <use href="#pad" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4"/>
+
+    <!-- touchpad -->
+    <rect x="448" y="378" width="128" height="78" rx="22" fill="#0e1120" opacity="0.28"/>
+    <rect x="470" y="384" width="84" height="6" rx="3" fill="#ffffff" opacity="0.55"/>
+
+    <!-- d-pad -->
+    <g fill="#0e1120" opacity="0.88">
+      <rect x="218" y="440" width="92" height="34" rx="9"/>
+      <rect x="247" y="411" width="34" height="92" rx="9"/>
+    </g>
+
+    <!-- face buttons -->
+    <g fill="#0e1120" opacity="0.88">
+      <circle cx="764" cy="419" r="19"/>
+      <circle cx="802" cy="457" r="19"/>
+      <circle cx="764" cy="495" r="19"/>
+      <circle cx="726" cy="457" r="19"/>
+    </g>
+    <g fill="#ffffff" opacity="0.5">
+      <circle cx="760" cy="414" r="5"/>
+      <circle cx="798" cy="452" r="5"/>
+      <circle cx="760" cy="490" r="5"/>
+      <circle cx="722" cy="452" r="5"/>
+    </g>
+
+    <!-- sticks -->
+    <g>
+      <circle cx="404" cy="560" r="70" fill="#0e1120"/>
+      <circle cx="620" cy="560" r="70" fill="#0e1120"/>
+      <circle cx="404" cy="560" r="48" fill="url(#cap)"/>
+      <circle cx="620" cy="560" r="48" fill="url(#cap)"/>
+      <circle cx="404" cy="560" r="48" fill="none" stroke="#00d2ff" stroke-opacity="0.65" stroke-width="5"/>
+      <circle cx="620" cy="560" r="48" fill="none" stroke="#b48cff" stroke-opacity="0.65" stroke-width="5"/>
+      <ellipse cx="392" cy="543" rx="18" ry="10" fill="#ffffff" opacity="0.22"/>
+      <ellipse cx="608" cy="543" rx="18" ry="10" fill="#ffffff" opacity="0.22"/>
+    </g>
+  </g>
+</svg>
