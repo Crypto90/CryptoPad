@@ -12,6 +12,17 @@ SKIN_PUBLIC_KEY = "kF57pEeza3fAG7yGRxYH6Y5x5u-fBM2wB0jsH2KrLA0"
 #: Supporter keys (``psrpt-s1.…``): Ed25519, base64url, 32 bytes.
 SUPPORTER_PUBLIC_KEY = "3T_eRiJiscwiP1dkxhdM6wJTb8vELICk5DXUoJSozdU"
 
+#: Ownership proofs (ownership.py): the looks server's proof key, Ed25519, base64url, 32 bytes. The
+#: same as ControlTogether's PSRPT_PROOF_PUBKEY. Empty: this build knows no proofs and goes by the
+#: list in its settings, as CryptoPad 0.3.0 did. Made by the user on the server ("php psrpt_looks.php
+#: proofkey <file>", which prints this public half).
+PROOF_PUBLIC_KEY = ""
+
+#: From this day (2027-03-01 00:00 UTC, as ControlTogether's kProofsNeededFrom) a build with a proof
+#: key counts proofs only; before it also the list kept from 0.3.0, so that nothing goes away for a
+#: buyer before CryptoPad has fetched its proofs once.
+PROOFS_NEEDED_FROM = 1803859200
+
 #: ControlTogether's looks server: the skins that are out, their files, and the Ko-fi codes.
 #: A self-hostable PHP file (ControlTogether's server/looks/psrpt_looks.php); can be changed in
 #: the settings file ("server").

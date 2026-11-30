@@ -115,8 +115,11 @@ code: its key then comes, and renews, by itself.
   patterns; no text, links, images or scripts). Skin files are signed, not encrypted: nothing to
   decrypt, and CryptoPad holds no private key.
 - Supporter keys are checked the same way, on your computer, without asking anybody.
-- What is yours is kept in CryptoPad's settings. CryptoPad is open source, so a changed copy could
-  draw any skin: please don't. The skins pay for the project's work; CryptoPad itself stays free.
+- What you bought is proven by the server: with each code redeemed or skin chosen it signs a proof
+  for each of your skins, bound to a key this installation made for itself, and CryptoPad checks it
+  offline (the same proofs as ControlTogether's). A skin's name written into the settings file proves
+  nothing. CryptoPad is open source, so a changed copy could still draw any skin: please don't. The
+  skins pay for the project's work; CryptoPad itself stays free.
 
 ## Add it to OBS
 
