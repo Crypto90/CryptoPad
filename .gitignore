@@ -5,6 +5,7 @@ __pycache__/
 
 # Config & local runtime files
 cryptopad_settings.json
+settings.json
 .last_template
 .cryptopad_write_test
 CryptoPad.log
@@ -13,6 +14,7 @@ CryptoPad.log
 build/
 dist/
 *.spec
+!CryptoPad.spec
 
 # Virtual Environments
 venv/
@@ -24,3 +26,6 @@ env/
 Thumbs.db
 .vscode/
 .idea/
+
+# Tests
+.pytest_cache/

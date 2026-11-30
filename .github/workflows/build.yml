@@ -2,54 +2,115 @@ name: Build & Release CryptoPad
 
 on:
   push:
+    branches: ['**']
     tags:
       - 'v*'
       - '[0-9]+.[0-9]+.[0-9]+'
-    branches:
-      - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  build-windows:
-    name: Build Windows Executable
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            asset: CryptoPad.exe
+          - name: macOS
+            os: macos-latest
+            asset: CryptoPad-macOS.zip
+          - name: Linux
+            os: ubuntu-latest
+            asset: CryptoPad-Linux
 
     steps:
-      - name: Checkout Code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
           cache: 'pip'
 
-      - name: Install Dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pyinstaller
+          pip install -r requirements-dev.txt
 
-      - name: Build Executable
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Build
+        run: pyinstaller --noconfirm CryptoPad.spec
+
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent dist/CryptoPad.app dist/CryptoPad-macOS.zip
+
+      - name: Start check
+        shell: bash
         run: |
-          pyinstaller --onefile --noconsole --name "CryptoPad" --icon "icon.ico" --hidden-import "engineio.async_drivers.threading" --add-data "templates;templates" --add-data "static;static" CryptoPad.py
+          set -e
+          case "${{ runner.os }}" in
+            macOS) program=dist/CryptoPad.app/Contents/MacOS/CryptoPad ;;
+            Windows) program=dist/CryptoPad.exe ;;
+            *) program=dist/CryptoPad-Linux ;;
+          esac
+          export CRYPTOPAD_DATA="$RUNNER_TEMP/cryptopad-data"
+          "$program" --no-window --no-input --port 5390 &
+          for i in $(seq 1 60); do
+            if curl -s http://127.0.0.1:5390/api/status | grep -q CryptoPad; then echo "started after ${i}s"; break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:5390/api/status
+          curl -sf -o /dev/null http://127.0.0.1:5390/
+          curl -sf -o /dev/null "http://127.0.0.1:5390/pad/PS5%20(nova%20pink)/base.png"
 
-      - name: Upload Build Artifact
+      - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: CryptoPad-Windows
-          path: dist/CryptoPad.exe
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          cd assets
+          sha256sum CryptoPad.exe CryptoPad-macOS.zip CryptoPad-Linux > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/CryptoPad.exe
+          files: |
+            assets/CryptoPad.exe
+            assets/CryptoPad-macOS.zip
+            assets/CryptoPad-Linux
+            assets/SHA256SUMS.txt
           name: CryptoPad ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
           draft: false
           prerelease: false
-          generate_release_notes: true

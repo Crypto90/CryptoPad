@@ -1,22 +1,22 @@
 @echo off
 echo ================================================================
-echo Building Crypto90's CryptoPad Executable
+echo Building CryptoPad for Windows
 echo ================================================================
 
 python -m pip install --upgrade pip
-pip install -r requirements.txt
-pip install pyinstaller
-
-pyinstaller --onefile --noconsole --name "CryptoPad" ^
-    --icon "icon.ico" ^
-    --hidden-import "engineio.async_drivers.threading" ^
-    --add-data "templates;templates" ^
-    --add-data "static;static" ^
-    CryptoPad.py
+pip install -r requirements-dev.txt
+python -m pytest -q || goto :failed
+pyinstaller --noconfirm CryptoPad.spec || goto :failed
 
 echo.
 echo ================================================================
-echo Build complete! Your standalone executable is located in:
-echo   dist\CryptoPad.exe
+echo Build complete: dist\CryptoPad.exe
 echo ================================================================
 pause
+exit /b 0
+
+:failed
+echo.
+echo The build failed; see the messages above.
+pause
+exit /b 1

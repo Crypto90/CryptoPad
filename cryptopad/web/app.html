@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="cryptopad-token" content="__TOKEN__">
+  <title>CryptoPad</title>
+  <link rel="icon" href="/assets/img/icon.svg">
+  <link rel="stylesheet" href="/assets/css/app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img src="/assets/img/icon.svg" alt="" width="34" height="34">
+      <div>
+        <h1>CryptoPad</h1>
+        <p id="version">Controller overlay for OBS</p>
+      </div>
+    </div>
+    <div class="top-status" id="status" role="status" aria-live="polite">
+      <span class="dot"></span><span class="status-text">Looking for a controller…</span>
+    </div>
+    <div class="top-url">
+      <span class="top-url-label">OBS address</span>
+      <code id="top-url">http://127.0.0.1:5001/</code>
+      <button class="icon-button" id="copy-top" type="button" title="Copy the address for OBS">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="6.5" y="6.5" width="10" height="10" rx="2.5"/><path d="M13.5 4.5v-.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h.5"/></svg>
+        <span>Copy</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="update-bar" id="update-bar" role="status" aria-live="polite" hidden>
+    <div class="update-text">
+      <strong id="update-title">A new CryptoPad is out</strong>
+      <span id="update-sub"></span>
+    </div>
+    <div class="update-progress" id="update-progress" hidden><span></span></div>
+    <div class="update-actions" id="update-actions"></div>
+  </div>
+
+  <div class="layout">
+    <section class="stage-column" aria-label="Your controller">
+      <div class="stage" id="stage">
+        <div class="stage-glow"></div>
+        <div class="stage-pad" id="stage-pad"></div>
+        <div class="stage-trying" id="trying" hidden>
+          <div>
+            <strong id="trying-title">Trying on</strong>
+            <span id="trying-text">Not yours yet: OBS keeps showing your own look.</span>
+          </div>
+          <div class="trying-actions" id="trying-actions"></div>
+        </div>
+      </div>
+      <div class="stage-bar">
+        <div class="segmented" id="shape" role="radiogroup" aria-label="Controller shape">
+          <button type="button" role="radio" data-shape="">Automatic</button>
+          <button type="button" role="radio" data-shape="ds">PS5</button>
+          <button type="button" role="radio" data-shape="ds4">PS4</button>
+          <button type="button" role="radio" data-shape="xb">Xbox</button>
+        </div>
+        <label class="switch" title="The controller plays by itself, for setting up a scene">
+          <input type="checkbox" id="demo">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span>Demo</span>
+        </label>
+      </div>
+      <p class="stage-note" id="shape-note"></p>
+      <div class="now" id="now"></div>
+    </section>
+
+    <section class="side" aria-label="Settings">
+      <nav class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="colours">Free colours</button>
+        <button type="button" role="tab" data-tab="skins">Skins <span class="tab-badge" id="skins-badge" hidden></span></button>
+        <button type="button" role="tab" data-tab="purchases">Supporter &amp; purchases</button>
+        <button type="button" role="tab" data-tab="obs">Setup</button>
+      </nav>
+
+      <div class="panel" data-panel="colours" role="tabpanel">
+        <div class="section-head">
+          <h2>Free colours</h2>
+          <p>Fourteen colours of the PS5 controller, free for everybody. On the PS4 and the Xbox controller each is drawn in the nearest of their own.</p>
+        </div>
+        <div class="grid colours" id="colours"></div>
+      </div>
+
+      <div class="panel" data-panel="skins" role="tabpanel" hidden>
+        <div class="offer" id="offer"></div>
+        <div id="credits"></div>
+        <div id="skins"></div>
+        <p class="problem" id="skins-problem" hidden></p>
+      </div>
+
+      <div class="panel" data-panel="purchases" role="tabpanel" hidden>
+        <div class="section-head">
+          <h2>One purchase, both apps</h2>
+          <p>Skins come from ControlTogether. A Ko-fi code or a supporter key works in ControlTogether and in CryptoPad alike: nobody buys twice.</p>
+        </div>
+
+        <div class="card form-card">
+          <h3>Supporter key</h3>
+          <p>A supporter has every skin, also each new one. Paste the key from ControlTogether (Settings › Supporter), or redeem your membership's code below: its key then comes and renews by itself.</p>
+          <form id="key-form" class="row">
+            <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="psrpt-s1.…" aria-label="Supporter key">
+            <button type="submit" class="button primary">Save key</button>
+          </form>
+          <p class="result" id="key-result" role="status"></p>
+          <div class="row-links"><a href="#" target="_blank" rel="noopener" id="support-link">Become a supporter on Ko-fi</a></div>
+        </div>
+
+        <div class="card form-card">
+          <h3>Bought on Ko-fi</h3>
+          <p>Enter the code from the e-mail of your order: a skin, a look with its skin, skins to choose, or a membership. A code works on up to three computers, ControlTogether and CryptoPad counted together.</p>
+          <form id="redeem-form" class="row">
+            <input id="code" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR" aria-label="Code from Ko-fi" maxlength="24">
+            <button type="submit" class="button primary">Redeem</button>
+          </form>
+          <p class="result" id="redeem-result" role="status"></p>
+          <p class="fine" id="codes-here"></p>
+        </div>
+
+        <details class="card form-card">
+          <summary><h3>Lost your code?</h3><span>A new one is sent to the e-mail address of your order.</span></summary>
+          <form id="lost-form" class="row">
+            <input id="lost-email" type="email" autocomplete="email" placeholder="you@example.com" aria-label="E-mail address of the order">
+            <button type="submit" class="button">Send a new code</button>
+          </form>
+          <p class="result" id="lost-result" role="status"></p>
+        </details>
+
+        <details class="card form-card" id="move-card">
+          <summary><h3>Code in use on three computers?</h3><span>Move it here: this computer takes the place of the one used longest ago.</span></summary>
+          <form id="move-form" class="row">
+            <input id="move-code" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code to move">
+            <input id="move-email" type="email" autocomplete="email" placeholder="E-mail of the order" aria-label="E-mail address of the order">
+            <button type="submit" class="button">Send me a number</button>
+          </form>
+          <form id="move-confirm-form" class="row">
+            <input id="move-number" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits from the e-mail" aria-label="Number from the e-mail">
+            <button type="submit" class="button">Move it here</button>
+          </form>
+          <p class="result" id="move-result" role="status"></p>
+        </details>
+
+        <div class="card form-card danger-zone">
+          <h3>Remove this computer from my purchases</h3>
+          <p>Before selling or resetting this computer: its places on your codes go free for another one. The skins you bought leave this computer with them.</p>
+          <div class="row"><button type="button" class="button danger" id="release">Remove this computer</button></div>
+          <p class="result" id="release-result" role="status"></p>
+        </div>
+      </div>
+
+      <div class="panel" data-panel="obs" role="tabpanel" hidden>
+        <div class="section-head">
+          <h2>Add CryptoPad to OBS</h2>
+          <p>A browser source shows your controller live, on a transparent background, sized to the source.</p>
+        </div>
+        <ol class="steps">
+          <li>In OBS, under <b>Sources</b>, click <b>+</b> and pick <b>Browser</b>.</li>
+          <li>Paste this address as its <b>URL</b>:
+            <div class="url-row"><code id="url-local"></code><button type="button" class="button small" data-copy="url-local">Copy</button></div>
+          </li>
+          <li>Set the size, for example <b>800 × 650</b>. The controller fits any size, keeping its shape.</li>
+          <li>Tick <b>Shutdown source when not visible</b> if you like. Done.</li>
+        </ol>
+        <div class="card" id="lan-card" hidden>
+          <h3>OBS on another computer</h3>
+          <p>For a second streaming computer on the same network, use this address there:</p>
+          <div class="url-row"><code id="url-lan"></code><button type="button" class="button small" data-copy="url-lan">Copy</button></div>
+        </div>
+        <div class="card">
+          <h3>Hide while no controller is connected</h3>
+          <div class="row spread">
+            <p>The controller fades out when you put it away, and back in when you pick it up.</p>
+            <label class="switch"><input type="checkbox" id="hide-idle"><span class="switch-track"><span class="switch-thumb"></span></span></label>
+          </div>
+        </div>
+        <div class="card" id="devices-card" hidden>
+          <h3>Controller shown</h3>
+          <div class="row spread">
+            <p>More than one controller is connected. Choose the one OBS shows.</p>
+            <select id="device" aria-label="Controller shown"></select>
+          </div>
+        </div>
+        <div class="card">
+          <h3>A different controller per scene</h3>
+          <p>Add to the address what this one source should show, whatever CryptoPad's own setting says:</p>
+          <dl class="params">
+            <dt><code>?shape=xb</code></dt><dd>always the Xbox controller (<code>ds</code> PS5, <code>ds4</code> PS4, <code>auto</code> the one you hold)</dd>
+            <dt><code>?look=colour:PS5 (nova pink)</code></dt><dd>a free colour; <code>look=skin:night-drive</code> one of your skins</dd>
+            <dt><code>?hide=0</code></dt><dd>always shown, also with no controller</dd>
+            <dt><code>?margin=40</code></dt><dd>room around the controller, in pixels</dd>
+          </dl>
+        </div>
+        <div class="card" id="updates-card">
+          <h3>Updates</h3>
+          <div class="row spread">
+            <p id="updates-text">CryptoPad looks for a new version on GitHub every few hours.</p>
+            <label class="switch" title="Look for new versions by itself"><input type="checkbox" id="update-auto"><span class="switch-track"><span class="switch-thumb"></span></span></label>
+          </div>
+          <div class="row"><button type="button" class="button" id="update-check">Check now</button></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <button type="button" class="activity" id="activity-toggle" aria-expanded="false">
+      <span class="activity-dot"></span><span id="activity-last">Starting…</span>
+    </button>
+    <div class="foot-links">
+      <a href="https://github.com/Crypto90/ControlTogether" target="_blank" rel="noopener" id="ct-link">Play together: ControlTogether</a>
+      <a href="https://github.com/Crypto90/CryptoPad" target="_blank" rel="noopener">CryptoPad on GitHub</a>
+      <a href="https://ko-fi.com/crypto90" target="_blank" rel="noopener" class="heart">♥ Support</a>
+    </div>
+    <div class="log" id="log" hidden></div>
+  </footer>
+
+  <dialog id="notes-dialog">
+    <form method="dialog">
+      <p class="dialog-kicker">What's new</p>
+      <h3 id="notes-title"></h3>
+      <div class="notes" id="notes"></div>
+      <div class="row end"><button value="close" class="button primary">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm">
+    <form method="dialog">
+      <p class="dialog-kicker" id="confirm-kicker"></p>
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text"></p>
+      <div class="row end">
+        <button value="no" class="button" id="confirm-no">Not now</button>
+        <button value="yes" class="button primary" id="confirm-yes">Yes</button>
+      </div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+# Controller pictures
+
+The pictures in this folder are the skins of **CryptoPad** by Crypto90,
+https://github.com/Crypto90/CryptoPad, MIT licence: the same ones the app uses
+for the display on the game picture and for the OBS overlay
+(`gui/res/overlay/cryptopad`).
+
+- **PS5** (`PS5`, `PS5 (…)`): the recoloured skins bring their own body and
+  face buttons and borrow everything else from the white one (`PS5`).
+- **PS4** (`PS4`, `PS4 (…)`) and **Xbox** (`Xbox`, `Xbox (…)`): the pictures
+  the free colours are drawn with on those controllers (js/padshapes.js), only
+  the files that drawing uses.
+
+Vectorised DualSense and DualShock 4 designs copyright (c) CrazyGrape 2021,
+Creative Commons Attribution 3.0 United States,
+https://creativecommons.org/licenses/by/3.0/us/
+
+The general designs of the controllers and the logos shown on them are the
+property of their respective owners (Sony Interactive Entertainment,
+Microsoft).
