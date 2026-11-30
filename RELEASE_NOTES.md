@@ -11,6 +11,11 @@
   signature only; CryptoPad is not signed yet.)
 - On macOS, Finder's Get Info shows CryptoPad's copyright.
 
+### Fixed
+
+- The controller on the panel's stage now changes at once when you pick another free colour (in
+  0.3.0 it changed only after switching the controller shape; OBS was not affected).
+
 Coming from 0.3.0: **Update now** in the bar at the top of CryptoPad updates it with one click.
 
 ### Downloads

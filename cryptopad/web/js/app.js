@@ -110,7 +110,10 @@ async function drawStage() {
   if (!S) return;
   const shape = shapeNow();
   const look = trying ? 'skin:' + trying : S.look;
-  const key = shape + '|' + look;
+  // Everything the drawing depends on: a new colour of this controller, or a skin's file arriving, redraws it
+  const skin = look.startsWith('skin:') ? skinById(look.slice(5)) : null;
+  const colour = look === 'colours' ? S.colourNow[shape].folder : '';
+  const key = [shape, look, colour, skin ? skin.version : '', skin ? skin.here : ''].join('|');
   if (key === stageKey) return;
   stageKey = key;
   const drawing = await fetchDrawing(shape, look, trying ? TOKEN : '');
