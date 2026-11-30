@@ -132,22 +132,26 @@ def swap_app(target: str, new_app: str) -> None:
 
 
 def clean_old() -> None:
-    """Deletes the version an update replaced, once it no longer runs."""
+    """Deletes the version an update replaced, once it no longer runs (in the background)."""
     target = install_target()
     if not target:
         return
     old = old_copy(target)
-    for _ in range(10):
-        if not os.path.exists(old):
-            return
-        try:
-            if os.path.isdir(old):
-                shutil.rmtree(old)
-            else:
-                os.remove(old)
-            return
-        except OSError:
-            time.sleep(0.5)
+
+    def work():
+        for _ in range(60):
+            if not os.path.exists(old):
+                return
+            try:
+                if os.path.isdir(old):
+                    shutil.rmtree(old)
+                else:
+                    os.remove(old)
+                return
+            except OSError:
+                time.sleep(1)
+
+    threading.Thread(target=work, name="update-cleanup", daemon=True).start()
 
 
 def restart(target: str) -> None:

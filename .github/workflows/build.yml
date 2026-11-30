@@ -74,6 +74,15 @@ jobs:
           curl -sf -o /dev/null http://127.0.0.1:5390/
           curl -sf -o /dev/null "http://127.0.0.1:5390/pad/PS5%20(nova%20pink)/base.png"
 
+      - name: One-click update check
+        shell: bash
+        run: |
+          case "${{ runner.os }}" in
+            macOS) built=dist/CryptoPad.app ;;
+            *) built=dist/${{ matrix.asset }} ;;
+          esac
+          python tests/update_smoke.py "$built" "dist/${{ matrix.asset }}"
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
