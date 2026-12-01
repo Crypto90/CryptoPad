@@ -1,10 +1,12 @@
 import json
+import os
 import re
 
 import pytest
 
 from cryptopad import gamepad, paths
-from cryptopad.settings import COLOURS, OLD_TEMPLATES, SHAPE_COLOURS, Settings, clean_look, colour_for, colour_name
+from cryptopad.settings import (COLOURS, DRAWN_FROM, NEAREST, OLD_TEMPLATES, SHAPE_COLOURS, Settings, clean_look, colour_for,
+                                colour_name)
 from cryptopad.skins import clean_code, tease_data_url
 
 
@@ -59,16 +61,59 @@ def test_clean_look():
 
 
 def test_each_controller_its_own_colours():
-    assert len(SHAPE_COLOURS["ds"]) == 14 and len(SHAPE_COLOURS["ds4"]) == 5 and len(SHAPE_COLOURS["xb"]) == 4
-    # No PS5 edition name on another controller
-    assert {colour_name(f) for f in SHAPE_COLOURS["xb"]} == {"Black", "White", "Blue", "Dracula"}
-    assert {colour_name(f) for f in SHAPE_COLOURS["ds4"]} == {"Black", "White", "Blue", "Red", "Dracula"}
+    assert len(SHAPE_COLOURS["ds"]) == 14 and len(SHAPE_COLOURS["ds4"]) == 15 and len(SHAPE_COLOURS["xb"]) == 17
+    # No PS5 edition name on another controller: each its own colours' names
+    assert [colour_name(f) for f in SHAPE_COLOURS["ds4"]] == [
+        "Black", "White", "Blue", "Red", "Dracula", "Gold", "Silver", "Rose Gold", "Midnight Blue", "Steel Black",
+        "Titanium Blue", "Electric Purple", "Sunset Orange", "Green Camouflage", "Crystal"]
+    assert [colour_name(f) for f in SHAPE_COLOURS["xb"]] == [
+        "Black", "White", "Blue", "Dracula", "Pulse Red", "Shock Blue", "Electric Volt", "Deep Pink", "Velocity Green",
+        "Astral Purple", "Stellar Shift", "Mineral Camo", "Arctic Camo", "Elite Series 2", "Elite Core White",
+        "Elite Core Red", "Elite Core Blue"]
+    editions = {colour_name(f) for f in COLOURS} - {"White", "Black"}
+    assert not editions & {colour_name(f) for f in SHAPE_COLOURS["ds4"] + SHAPE_COLOURS["xb"]}
     assert colour_name("PS5 (30th anniversary)") == "30th Anniversary" and colour_name("PS5") == "White"
     # Not picked: the nearest; picked: the pick; a PS5 colour on the Xbox is never used
     assert colour_for("xb", {"ds": "PS5 (30th anniversary)"}) == ("Xbox (white)", True)
     assert colour_for("xb", {"ds": "PS5 (30th anniversary)", "xb": "Xbox (blue)"}) == ("Xbox (blue)", False)
     assert colour_for("xb", {"ds": "PS5", "xb": "PS5 (nova pink)"}) == ("Xbox (white)", True)
     assert colour_for("ds", {"ds": "PS5 (nova pink)", "xb": "Xbox (blue)"}) == ("PS5 (nova pink)", False)
+
+
+def test_the_nearest_colour_on_ps4_and_xbox():
+    # The same table as ControlTogether's, each PS5 colour on the PS4 and on the Xbox
+    assert set(NEAREST) == set(COLOURS)
+    for ps4, xbox in NEAREST.values():
+        assert ps4 in SHAPE_COLOURS["ds4"] and xbox in SHAPE_COLOURS["xb"]
+    assert colour_for("ds4", {"ds": "PS5 (nova pink)"}) == ("PS4 (rose gold)", True)
+    assert colour_for("xb", {"ds": "PS5 (nova pink)"}) == ("Xbox (deep pink)", True)
+    assert colour_for("ds4", {"ds": "PS5 (gray camouflage)"}) == ("PS4 (steel black)", True)
+    assert colour_for("xb", {"ds": "PS5 (gray camouflage)"}) == ("Xbox (mineral camo)", True)
+    assert colour_for("xb", {"ds": "PS5 (cobalt blue)"}) == ("Xbox (shock blue)", True)
+    assert colour_for("ds4", {"ds": "PS5 (starlight blue)"}) == ("PS4 (crystal)", True)
+    # Picked, a new colour is drawn
+    assert colour_for("xb", {"ds": "PS5", "xb": "Xbox (elite series 2)"}) == ("Xbox (elite series 2)", False)
+
+
+def test_a_colour_this_version_does_not_know_is_the_nearest(data):
+    # Say a newer CryptoPad or ControlTogether wrote a colour this one has no pictures of
+    colours = {"ds": "PS5 (cosmic red)", "ds4": "PS4 (jet black)", "xb": "Xbox (some new red)"}
+    assert colour_for("ds4", colours) == ("PS4 (red)", True)
+    assert colour_for("xb", colours) == ("Xbox (pulse red)", True)
+    Settings().update(colours=colours)
+    assert Settings().get("colours") == {"ds": "PS5 (cosmic red)", "ds4": "", "xb": ""}  # read back: not picked
+
+
+def test_drawn_colours_bring_only_what_they_change():
+    pads = os.path.join(paths.web_dir(), "pad")
+    assert set(DRAWN_FROM) == set(SHAPE_COLOURS["ds4"][5:]) | set(SHAPE_COLOURS["xb"][4:])
+    for folder, drawn_from in DRAWN_FROM.items():
+        own = sorted(os.listdir(os.path.join(pads, folder)))
+        assert "base.svg" in own and set(own) <= set(os.listdir(os.path.join(pads, drawn_from))), folder
+        for name in own:
+            with open(os.path.join(pads, folder, name), "rb") as a, open(os.path.join(pads, drawn_from, name), "rb") as b:
+                assert a.read() != b.read(), f"{folder}/{name} is the same as {drawn_from}'s"
+    assert sorted(os.listdir(os.path.join(pads, "Xbox (elite series 2)"))) == ["abxy.svg", "base.svg"]
 
 
 def test_codes_are_cleaned():

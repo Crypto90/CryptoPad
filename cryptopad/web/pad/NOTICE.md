@@ -10,6 +10,12 @@ for the display on the game picture and for the OBS overlay
 - **PS4** (`PS4`, `PS4 (…)`) and **Xbox** (`Xbox`, `Xbox (…)`): the pictures
   the free colours are drawn with on those controllers (js/padshapes.js), only
   the files that drawing uses.
+- **Drawn colours** (`PS4 (gold)` to `PS4 (crystal)`, `Xbox (pulse red)` to
+  `Xbox (elite core blue)`): `PS4 (blue)` and `Xbox (white)` with the parts of
+  their drawing coloured anew, by ControlTogether's `scripts/padcolours/make.py`.
+  Each folder holds only the pictures it changes (`base.svg`, the Elite's
+  `abxy.svg`); CryptoPad serves the others from the folder it is drawn from
+  (`DRAWN_FROM` in `cryptopad/settings.py`).
 
 Vectorised DualSense and DualShock 4 designs copyright (c) CrazyGrape 2021,
 Creative Commons Attribution 3.0 United States,

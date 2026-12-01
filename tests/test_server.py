@@ -1,7 +1,11 @@
+import os
+from urllib.parse import quote
+
 import pytest
 
+from cryptopad import paths
 from cryptopad.server import Core, create_app
-from cryptopad.settings import Settings
+from cryptopad.settings import DRAWN_FROM, SHAPE_COLOURS, Settings
 from cryptopad.skins import Skins
 
 from .helpers import KeyPair, skin
@@ -84,12 +88,43 @@ def test_a_skin_of_yours(client, core):
 
 def test_free_colours_and_pictures(client, core):
     drawn = client.get("/api/drawing?shape=xb&look=colour:PS5%20(nova%20pink)").json
-    assert drawn["kind"] == "colour" and drawn["folder"] == "Xbox (dracula)" and drawn["name"] == "Dracula"
+    assert drawn["kind"] == "colour" and drawn["folder"] == "Xbox (deep pink)" and drawn["name"] == "Deep Pink"
     assert drawn["follows"] is True
     drawn = client.get("/api/drawing?shape=xb&look=colour:Xbox%20(blue)").json
     assert drawn["folder"] == "Xbox (blue)" and drawn["name"] == "Blue"
+    drawn = client.get("/api/drawing?shape=xb&look=colour:Xbox%20(elite%20series%202)").json
+    assert drawn["folder"] == "Xbox (elite series 2)" and drawn["name"] == "Elite Series 2" and drawn["follows"] is False
     assert client.get("/pad/PS5%20(nova%20pink)/base.png").status_code == 200
     assert client.get("/pad/../server.py").status_code == 404
+
+
+def test_an_overlay_with_a_colour_this_version_does_not_know(client, core):
+    # Your own colours, as if the address named none (the PS4 then the nearest to your PS5 colour)
+    core.settings.update(colours={"ds": "PS5 (galactic purple)", "ds4": "", "xb": "Xbox (blue)"})
+    drawn = client.get("/api/drawing?shape=ds4&look=colour:PS4%20(jet%20black)").json
+    assert (drawn["folder"], drawn["follows"]) == ("PS4 (electric purple)", True)
+    drawn = client.get("/api/drawing?shape=xb&look=colour:Xbox%20(some%20new%20red)").json
+    assert (drawn["folder"], drawn["follows"]) == ("Xbox (blue)", False)
+
+
+def test_every_picture_of_every_colour(client):
+    # A drawn colour's own pictures, and the others from the colour it is drawn from
+    pads = os.path.join(paths.web_dir(), "pad")
+    for shape in ("ds4", "xb"):
+        for folder in SHAPE_COLOURS[shape]:
+            source = DRAWN_FROM.get(folder, folder)
+            for name in os.listdir(os.path.join(pads, source)):
+                if not name.endswith(".svg"):
+                    continue
+                got = client.get("/pad/" + quote(f"{folder}/{name}"))
+                assert got.status_code == 200, f"{folder}/{name}"
+                own = os.path.join(pads, folder, name)
+                with open(own if os.path.isfile(own) else os.path.join(pads, source, name), "rb") as f:
+                    assert got.data == f.read()
+    assert client.get("/pad/" + quote("PS4 (gold)/base.svg")).data != client.get("/pad/" + quote("PS4 (blue)/base.svg")).data
+    assert client.get("/pad/" + quote("PS4 (gold)/nothing.svg")).status_code == 404
+    assert client.get("/pad/" + quote("PS4 (gold)/../../server.py")).status_code == 404
+    assert client.get("/pad/" + quote("PS4 (gold)")).status_code == 404
 
 
 def test_picking_a_colour_per_controller(client, core):
@@ -104,7 +139,9 @@ def test_picking_a_colour_per_controller(client, core):
     pick("xb", "")
     assert client.get("/api/drawing?shape=xb").json["follows"] is True
     state = client.get("/api/state", environ_base=LOCAL).json
-    assert [c["name"] for c in state["palette"]["xb"]] == ["Black", "White", "Blue", "Dracula"]
+    names = [c["name"] for c in state["palette"]["xb"]]
+    assert len(names) == 17 and names[:4] == ["Black", "White", "Blue", "Dracula"] and "Elite Series 2" in names
+    assert len(state["palette"]["ds4"]) == 15 and len(state["palette"]["ds"]) == 14
 
 
 def test_events_say_hello_with_the_version(client, core):

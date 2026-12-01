@@ -30,7 +30,7 @@ be on the same one or on a second streaming computer.
   (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox controller as the Xbox
   one), or choose PS5, PS4 or Xbox for good.
 - **Free colours** for everybody, each controller in its own real colours: fourteen of the PS5
-  controller, five of the PS4 one, four of the Xbox one.
+  controller, fifteen of the PS4 one, seventeen of the Xbox one, the Elite Series 2 among them.
 - **ControlTogether's controller skins**, our own drawings on all three controllers: one in the spirit
   of each of ControlTogether's stream looks, a new one every Monday, plus classics and our own
   materials. They arrive by themselves; no CryptoPad update needed.
@@ -65,11 +65,15 @@ Each controller in its own real colours, free for everybody, each under its own 
 
 - **PS5:** White, 30th Anniversary, Black, Chroma Indigo, Chroma Pearl, Chroma Teal, Cobalt Blue,
   Cosmic Red, Galactic Purple, Gray Camouflage, Nova Pink, Starlight Blue, Sterling Silver, Volcanic Red.
-- **PS4:** Black, White, Blue, Red, Dracula.
-- **Xbox:** Black, White, Blue, Dracula.
+- **PS4:** Black, White, Blue, Red, Dracula, Gold, Silver, Rose Gold, Midnight Blue, Steel Black,
+  Titanium Blue, Electric Purple, Sunset Orange, Green Camouflage, Crystal.
+- **Xbox:** Black, White, Blue, Dracula, Pulse Red, Shock Blue, Electric Volt, Deep Pink, Velocity Green,
+  Astral Purple, Stellar Shift, Mineral Camo, Arctic Camo, Elite Series 2, Elite Core White,
+  Elite Core Red, Elite Core Blue.
 
 Pick one for each controller; with **Automatic** CryptoPad draws the one of the controller you hold.
-Until you pick a PS4 or Xbox colour, that controller is drawn in the one nearest to your PS5 colour.
+Until you pick a PS4 or Xbox colour, that controller is drawn in the one nearest to your PS5 colour
+(Nova Pink: the PS4 in Rose Gold, the Xbox in Deep Pink).
 
 ## Controller skins
 
