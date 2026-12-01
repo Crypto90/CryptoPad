@@ -161,11 +161,20 @@ computer, for an overlay of a console game.
 2. **Link the console**, once: **Find consoles**, then **Link**. Enter the 8 digits the console shows
    under *Settings › System › Remote Play › Link Device* (PS5) or *Settings › Remote Play Connection
    Settings › Add Device* (PS4).
-3. **Play**: a console in rest mode is woken first. **Stop playing** gives the controller back.
+3. **Play**: a console in rest mode is woken first. If the console's user has a passcode, CryptoPad
+   asks for it. **Stop playing** gives the controller back; **Rest mode** sends the console to rest.
 
 Any controller CryptoPad reads works, an Xbox one too: A is Cross, B Circle, X Square, Y Triangle,
-View Share, Menu Options, the Xbox button PS. The console's rumble comes back to your controller.
-The console's keys stay in `consoles.json` in CryptoPad's data folder, readable by you only.
+View Share, Menu Options, the Xbox button PS. The console's rumble comes back to your controller, a
+DualSense's haptics as rumble, and the game's light bar colour too. Adaptive triggers, the touchpad's
+surface and motion are not passed on yet.
+
+- **Systems:** Windows 10 and 11, macOS 15 or newer on Apple silicon, Linux on x86-64. A PS5, or a
+  PS4 with system software 8.0 or newer, on the same network (or reachable, such as through a VPN).
+- **The first time**, macOS asks whether CryptoPad may find devices on your local network (allow
+  it), and Windows may ask about its firewall for `controltogether-pad` (allow private networks).
+- The console's keys stay in `consoles.json` in CryptoPad's data folder, readable by you only. The
+  program's own log of the last session is `controltogether-pad.log` next to it.
 
 Remote Play itself comes from **controltogether-pad**, a separate program from
 [ControlTogether](https://github.com/Crypto90/ControlTogether) (AGPL-3.0), built on chiaki-ng.

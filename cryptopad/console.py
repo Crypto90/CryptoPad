@@ -28,6 +28,7 @@ import collections
 import ipaddress
 import json
 import os
+import platform
 import re
 import shutil
 import stat
@@ -42,8 +43,13 @@ HELPER = "controltogether-pad" + (".exe" if sys.platform == "win32" else "")
 HELPER_SOURCE = "https://github.com/Crypto90/ControlTogether"
 STORE = "consoles.json"
 TARGETS = ("ps5", "ps4")
+STATES = ("ready", "standby", "unknown")
+HEX = {"regist_key": 32, "rp_key": 32, "server_mac": 12}  # hex digits of the keys register prints
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows: no black box for each run
 STATE_KEYS = ("buttons", "l2", "r2", "lx", "ly", "rx", "ry")
+PROTOCOL = 1               # controltogether-pad's --version "protocol" this CryptoPad speaks
+LOG = "controltogether-pad.log"
+INTENSITY = {"off": 0.0, "weak": 0.4, "medium": 0.7, "strong": 1.0}  # the console's vibration setting
 
 
 class HelperError(Exception):
@@ -79,6 +85,15 @@ def _search(base: str) -> str | None:
     return None
 
 
+def _beside_program() -> list:
+    """Where a person may have unzipped it by hand: next to CryptoPad (on a Mac, next to CryptoPad.app)."""
+    places = [os.path.join(paths.program_dir(), HELPER)]
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        app = os.path.abspath(os.path.join(paths.program_dir(), "..", ".."))
+        places.append(os.path.join(os.path.dirname(app), HELPER))
+    return [p for p in places if os.path.isfile(p)]
+
+
 def _runnable(path: str) -> str:
     """The program itself, or a copy that may run: a one-file build may unpack it without its x bit."""
     if sys.platform == "win32" or os.access(path, os.X_OK):
@@ -106,8 +121,7 @@ def find_helper() -> list | None:
         if override.endswith(".py") and not getattr(sys, "frozen", False):
             return [sys.executable, override]
         return [override] if os.path.isfile(override) else None
-    beside = os.path.join(paths.program_dir(), HELPER)  # put next to CryptoPad by hand
-    for found in (_search(helper_dir()), beside if os.path.isfile(beside) else None):
+    for found in [_search(helper_dir())] + _beside_program():
         if found:
             try:
                 return [_runnable(found)]
@@ -160,15 +174,22 @@ def run(command: list, args: list, secret: dict | None = None, timeout: float = 
 class PlaySession:
     """``play``: the program kept running, the controller's states written to it, its news read back."""
 
-    def __init__(self, command: list, host: str, target: str, keys: dict, dualsense: bool, on_event):
-        args = ["play", "--host", host, "--target", target] + (["--dualsense"] if dualsense else [])
+    def __init__(self, command: list, host: str, target: str, keys: dict, dualsense: bool, on_event,
+                 retry: int = 20, log_path: str | None = None):
+        args = ["play", "--host", host, "--target", target, "--retry-seconds", str(int(retry))]
+        args += ["--dualsense"] if dualsense else []
         self.on_event = on_event
-        self.errors = collections.deque(maxlen=20)  # the program's own log, for a failure's text
         self.cond = threading.Condition()
-        self.wlock = threading.Lock()  # the writer thread and stop() write to the same pipe
+        self.wlock = threading.Lock()  # the writer thread, stop() and command() write to the same pipe
         self.latest = None
         self.sent = None
         self.closed = False
+        self.log_file = None
+        if log_path:
+            try:  # the program's own log for people (never parsed), one session's worth
+                self.log_file = open(log_path, "w", encoding="utf-8")
+            except OSError:
+                self.log_file = None
         try:
             self.p = subprocess.Popen(command + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
@@ -177,7 +198,7 @@ class PlaySession:
             raise HelperError("start", f"The Remote Play program could not start ({e}).") from None
         self._write(json.dumps(keys))
         threading.Thread(target=self._read, name="pad-helper-out", daemon=True).start()
-        threading.Thread(target=self._read_errors, name="pad-helper-err", daemon=True).start()
+        threading.Thread(target=self._read_log, name="pad-helper-err", daemon=True).start()
         threading.Thread(target=self._writer, name="pad-helper-in", daemon=True).start()
 
     def _write(self, line: str) -> bool:
@@ -197,12 +218,18 @@ class PlaySession:
         with self.cond:
             self.closed = True
             self.cond.notify_all()
-        self.on_event({"event": "ended", "exit": code, "log": list(self.errors)[-1:]})
+        self.on_event({"event": "ended", "exit": code})
 
-    def _read_errors(self) -> None:
-        for line in self.p.stderr:
-            if line.strip():
-                self.errors.append(line.strip()[:300])
+    def _read_log(self) -> None:
+        for line in self.p.stderr:  # read always: a full pipe would stop the program
+            if self.log_file:
+                try:
+                    self.log_file.write(line)
+                    self.log_file.flush()
+                except (OSError, ValueError):
+                    pass
+        if self.log_file:
+            self.log_file.close()
 
     def _writer(self) -> None:
         while True:
@@ -223,6 +250,10 @@ class PlaySession:
             self.latest = state
             self.cond.notify_all()
 
+    def command(self, line: dict) -> bool:
+        """Another line for the program: {"login_pin": …} or {"cmd": "standby"}."""
+        return self._write(json.dumps(line))
+
     def stop(self, wait: float = 3.0) -> None:
         with self.cond:
             self.closed = True
@@ -241,6 +272,38 @@ class PlaySession:
                 self.p.wait(timeout=2)
             except subprocess.TimeoutExpired:
                 self.p.kill()
+
+
+def _mac_major() -> int:
+    try:
+        return int(platform.mac_ver()[0].split(".")[0])
+    except (ValueError, IndexError):
+        return 0
+
+
+def check_version(command: list) -> dict:
+    """Whether this program speaks the protocol CryptoPad knows (1), and its version."""
+    if sys.platform == "darwin" and 0 < _mac_major() < 15:
+        return {"state": "unusable", "version": "",
+                "text": "Remote Play needs macOS 15 or newer: this Mac has macOS " + platform.mac_ver()[0] + "."}
+    try:
+        events = run(command, ["--version"], timeout=10)
+    except HelperError as e:
+        return {"state": "unusable", "version": "", "text": f"The Remote Play program does not run on this computer: {e.text}"}
+    v = next((e for e in events if e.get("event") == "version"), {})
+    if v.get("protocol") != PROTOCOL:
+        return {"state": "unusable", "version": str(v.get("version") or ""),
+                "text": "This Remote Play program speaks another protocol than this CryptoPad: update CryptoPad."}
+    return {"state": "ok", "version": str(v.get("version") or ""), "text": ""}
+
+
+def explain(code: str, text: str) -> str:
+    """The program's message, with what to do where CryptoPad knows more."""
+    if code == "network" and sys.platform == "darwin":
+        return text.rstrip(".") + ". Allow CryptoPad under System Settings › Privacy & Security › Local Network."
+    if code == "network" and sys.platform == "win32":
+        return text.rstrip(".") + ". If Windows asked about the firewall, allow controltogether-pad on private networks."
+    return text
 
 
 # ------------------------------------------------------------------ your consoles
@@ -263,13 +326,25 @@ def console_key(value) -> str:
 class Consoles:
     """Finding, linking, waking and playing on consoles, and what the panel shows of it."""
 
-    def __init__(self, log=lambda text, level="info": None, changed=lambda: None, rumble=lambda left, right: None,
+    def __init__(self, log=lambda text, level="info": None, changed=lambda: None,
+                 rumble=lambda left, right, hold=True: None, led=lambda r, g, b: None,
                  find=find_helper, folder: str | None = None):
         self.log = log
         self.changed = changed
-        self.rumble = rumble
+        self.rumble = rumble       # the console's rumble (hold) and haptics (a short pulse) on your controller
+        self.led = led             # the light bar colour the game wants
         self.find = find
         self.path = os.path.join(folder or paths.data_dir(), STORE)
+        self.log_path = os.path.join(folder or paths.data_dir(), LOG)
+        self.version = {"state": "checking", "version": "", "text": ""}
+        self.version_of = None     # the command the version was asked of
+        self.quit = None           # this session's quit line
+        self.failure = None        # this session's error line
+        self.pin_wanted = None     # the console asks for its user's passcode: {"incorrect": bool}
+        self.scale = 1.0           # the console's vibration setting
+        self.warned = False
+        self.detail = ""           # the library's last words, logged once
+        self.resting = False       # Rest mode was asked: the end that follows is yours
         self.lock = threading.RLock()
         self.busy = ""             # what runs now: "", "finding", "linking", "waking"
         self.found = {}            # key -> {"host", "name", "target", "state"}, from the last search
@@ -322,8 +397,20 @@ class Consoles:
                              "target": f.get("target") or c.get("target") or "ps5", "host": f.get("host") or c.get("host", ""),
                              "state": f.get("state", "unseen"), "linked": key in linked})
             release = helper_release()
+            command = self.find()
+            if command is None:
+                helper = {"state": "missing", "version": "", "text": ""}
+            else:
+                if self.version_of != tuple(command):
+                    self.version_of = tuple(command)
+                    self.version = {"state": "checking", "version": "", "text": ""}
+                    threading.Thread(target=self._check, args=(command,), name="pad-helper-version", daemon=True).start()
+                helper = self.version
             return {
-                "helper": self.find() is not None,
+                "helper": helper["state"] in ("ok", "checking"),
+                "helperState": helper["state"],
+                "helperText": helper["text"],
+                "helperVersion": helper["version"],
                 "helperRelease": release.get("tag", ""),
                 "source": HELPER_SOURCE + ("/tree/" + release["tag"] if release.get("tag") else ""),
                 "account": bool(self.data["account_id"]),
@@ -335,7 +422,19 @@ class Consoles:
                 "playingName": next((r["name"] for r in rows if r["key"] == self.playing), ""),
                 "text": self.text,
                 "ended": self.ended,
+                "system": sys.platform,
+                "pinWanted": self.pin_wanted is not None,
+                "pinIncorrect": bool(self.pin_wanted and self.pin_wanted.get("incorrect")),
             }
+
+    def _check(self, command: list) -> None:
+        result = check_version(command)
+        with self.lock:
+            if self.version_of == tuple(command):
+                self.version = result
+        if result["state"] != "ok":
+            self.log(result["text"], "warn")
+        self.changed()
 
     def _news(self, text: str, level: str = "info", status: str | None = None) -> None:
         with self.lock:
@@ -396,7 +495,7 @@ class Consoles:
             args = ["discover", "--timeout-ms", "2000"] + (["--host", clean_host(host)] if host else [])
             events = run(self._helper(), args, timeout=15)
         except HelperError as e:
-            return {"ok": False, "text": e.text}
+            return {"ok": False, "text": explain(e.code, e.text)}
         finally:
             self._done()
         found = {}
@@ -405,7 +504,7 @@ class Consoles:
                 continue
             key = console_key(e.get("id")) or clean_host(e.get("host"))
             found[key] = {"host": clean_host(e.get("host")), "name": str(e.get("name") or "PlayStation")[:60],
-                          "target": e["target"], "state": "standby" if e.get("state") == "standby" else "ready"}
+                          "target": e["target"], "state": e["state"] if e.get("state") in STATES else "unknown"}
         with self.lock:
             if not host:
                 self.found = {}
@@ -442,15 +541,18 @@ class Consoles:
             return {"ok": False, "text": e.text}
         try:
             events = run(self._helper(), ["register", "--host", f["host"], "--target", f["target"]],
-                         secret={"pin": pin, "account_id": account}, timeout=40)
+                         secret={"pin": pin, "account_id": account}, timeout=75)
         except HelperError as e:
-            return {"ok": False, "text": f"{f['name']} was not linked: {e.text}"}
+            hint = (" Check the PIN the console shows now, and that the account signed in on the console is the one "
+                    "you linked above." if e.code == "register_failed" else "")
+            return {"ok": False, "text": f"{f['name']} was not linked: {explain(e.code, e.text)}{hint}"}
         finally:
             self._done()
         got = next((e for e in events if e.get("event") == "registered"), None)
         needed = ("regist_key", "rp_key", "rp_key_type", "server_mac")
-        if not got or any(got.get(k) in (None, "") for k in needed):
-            return {"ok": False, "text": f"{f['name']} sent no keys. Try linking again."}
+        if not got or any(got.get(k) in (None, "") for k in needed) or not all(
+                re.fullmatch(r"[0-9a-fA-F]{%d}" % n, str(got.get(k))) for k, n in HEX.items()):
+            return {"ok": False, "text": f"{f['name']} sent no keys CryptoPad can use. Try linking again."}
         new_key = console_key(got["server_mac"]) or key
         with self.lock:
             self.data["consoles"][new_key] = {
@@ -481,11 +583,11 @@ class Consoles:
             run(self._helper(), ["wake", "--host", host, "--target", c["target"]],
                 secret={"regist_key": c["regist_key"]}, timeout=15)
         except HelperError as e:
-            return {"ok": False, "text": f"{name} did not wake: {e.text}"}
+            return {"ok": False, "text": f"{name} did not wake: {explain(e.code, e.text)}"}
         finally:
             self._done()
         self._news(f"{name} is waking up.", "info")
-        return {"ok": True, "text": f"{name} is waking up: it takes up to half a minute."}
+        return {"ok": True, "text": f"{name} is waking up: it takes 10 to 30 seconds."}
 
     def forget(self, key: str) -> dict:
         with self.lock:
@@ -499,7 +601,7 @@ class Consoles:
 
     # -------------------------------------------------------------- playing
 
-    def play(self, key: str, dualsense: bool = False, wait_for_wake: float = 40.0) -> dict:
+    def play(self, key: str, dualsense: bool = False) -> dict:
         with self.lock:
             if self.session or self.status != "idle":
                 return {"ok": False, "text": "Already playing: stop first."}
@@ -511,86 +613,147 @@ class Consoles:
         with self.lock:
             self.playing = key
             self.ended = ""
-            self.stopping = False
+            self.stopping = self.resting = self.warned = False
+            self.quit = self.failure = self.pin_wanted = None
+            self.detail = ""
+            self.scale = 1.0
             asleep = self.found.get(key, {}).get("state") == "standby"
         self._news(f"Waking {name}…" if asleep else f"Connecting to {name}…", status="waking" if asleep else "connecting")
-        threading.Thread(target=self._play, args=(command, key, c, host, name, asleep, dualsense, wait_for_wake),
+        threading.Thread(target=self._play, args=(command, key, c, host, name, asleep, dualsense),
                          name="console-play", daemon=True).start()
         return {"ok": True, "text": ""}
 
-    def _play(self, command, key, c, host, name, asleep, dualsense, wait_for_wake) -> None:
+    def _play(self, command, key, c, host, name, asleep, dualsense) -> None:
         try:
             if asleep:
+                # Woken, the console refuses the first connections: play tries again for a while by itself
                 run(command, ["wake", "--host", host, "--target", c["target"]], secret={"regist_key": c["regist_key"]},
                     timeout=15)
-                until = time.monotonic() + wait_for_wake
-                while True:
-                    if self.status != "waking":
-                        return  # stopped meanwhile
-                    seen = run(command, ["discover", "--host", host, "--timeout-ms", "1500"], timeout=10)
-                    if any(e.get("event") == "console" and e.get("state") == "ready" for e in seen):
-                        break
-                    if time.monotonic() > until:
-                        raise HelperError("asleep", f"{name} did not wake up. Is Remote Play allowed in rest mode?")
-                    time.sleep(1.0)
-                with self.lock:
-                    if key in self.found:
-                        self.found[key]["state"] = "ready"
-                self._news(f"Connecting to {name}…", status="connecting")
-            keys = {k: c[k] for k in ("regist_key", "rp_key", "rp_key_type", "server_mac")}
+            keys = {k: c[k] for k in ("regist_key", "rp_key", "server_mac", "rp_key_type")}
             with self.lock:
-                if self.status != "connecting":
-                    return
+                if self.status not in ("waking", "connecting"):
+                    return  # stopped meanwhile
                 self.session = PlaySession(command, host, c["target"], keys, dualsense,
-                                           lambda event: self._event(key, name, event))
+                                           lambda event: self._event(key, name, event),
+                                           retry=45 if asleep else 20, log_path=self.log_path)
         except HelperError as e:
             with self.lock:
                 self.playing = ""
                 if self.status == "idle":
                     return  # stopped meanwhile
-                self.ended = e.text
-            self._news(e.text, "error", status="idle")
+                self.ended = explain(e.code, e.text)
+            self._news(self.ended, "error", status="idle")
+
+    def _scaled(self, event: dict) -> tuple:
+        return round(_byte(event.get("left")) * self.scale), round(_byte(event.get("right")) * self.scale)
 
     def _event(self, key: str, name: str, event: dict) -> None:
         kind = event.get("event")
         if kind == "connecting":
-            self._news(f"Connecting to {name}…", status="connecting")
+            if self.status not in ("waking", "connecting"):
+                self._news(f"Connecting to {name}…", status="connecting")
         elif kind == "connected":
+            with self.lock:
+                self.pin_wanted = None
             self._news(f"Playing on {name}: your controller goes to the console, OBS keeps showing it.", "success",
                        status="playing")
+        elif kind == "nickname":
+            nickname = str(event.get("nickname") or "")[:60]
+            with self.lock:
+                c = self.data["consoles"].get(key)
+                if nickname and c and c.get("nickname") != nickname:
+                    c["nickname"] = nickname
+                    self._save()
         elif kind == "rumble":
-            self.rumble(_byte(event.get("left")), _byte(event.get("right")))
-        elif kind == "error":
-            self._news(f"Remote Play: {event.get('message') or event.get('code') or 'it stopped'}", "error")
-        elif kind == "quit":
-            text = event.get("text") or event.get("reason") or ""
-            self._news(f"{name} ended the connection" + (f": {text}" if text else "."), "warn")
+            self.rumble(*self._scaled(event), True)
+        elif kind == "haptics":
+            self.rumble(*self._scaled(event), False)
+        elif kind == "haptic_intensity":
+            self.scale = INTENSITY.get(event.get("level"), 1.0)
+        elif kind == "led":
+            self.led(_byte(event.get("r")), _byte(event.get("g")), _byte(event.get("b")))
+        elif kind == "login_pin_request":
+            with self.lock:
+                self.pin_wanted = {"incorrect": bool(event.get("incorrect"))}
+            self._news(f"{name} asks for your passcode." if not event.get("incorrect")
+                       else f"{name} did not take that passcode.", "warn")
+        elif kind == "warning":
+            if not self.warned:  # one is enough to know; CryptoPad's own lines should never cause it
+                self.warned = True
+                self.log(f"Remote Play skipped a line: {event.get('message') or event.get('code')}", "warn")
+        elif kind in ("quit", "error"):
+            with self.lock:
+                if kind == "quit":
+                    self.quit = event
+                else:
+                    self.failure = event
+            detail = str(event.get("detail") or "")[:300]
+            if detail and detail != self.detail:  # quit and error of one ending carry the same
+                self.detail = detail
+                self.log(f"Remote Play ({event.get('reason') or event.get('code')}): {detail}", "warn")
         elif kind == "ended":
-            self.rumble(0, 0)
-            with self.lock:
-                was, by_you = self.status, self.stopping
-                self.session = None
-                self.playing = ""
-                self.status = "idle"
-                self.stopping = False
-            told = self.text.startswith((f"{name} ended", "Remote Play:"))
-            failed = event.get("exit") not in (0, None)
-            if by_you:
-                text, level = f"Stopped playing on {name}.", "info"
-            elif told:
-                text, level = self.text, ""
-            elif was == "connecting":
-                text, level = f"{name} could not be reached for playing.", "error"
-            elif failed:
-                text, level = f"The connection to {name} broke off.", "warn"
-            else:
-                text, level = f"{name} ended the connection.", "warn"
-            with self.lock:
-                self.ended = "" if by_you else text
-            if level:
-                self._news(text, level)
-            else:
-                self.changed()
+            self._ended(name, event)
+
+    def _ended(self, name: str, event: dict) -> None:
+        self.rumble(0, 0, True)
+        with self.lock:
+            was, by_you, resting = self.status, self.stopping, self.resting
+            quit, failure = self.quit or {}, self.failure or {}
+            self.session = None
+            self.playing = ""
+            self.status = "idle"
+            self.stopping = self.resting = False
+            self.pin_wanted = None
+        reason = quit.get("reason") or failure.get("code") or ""
+        if resting:
+            text, level, ended = f"{name} went to rest mode.", "info", ""
+        elif by_you or reason == "stopped":
+            text, level, ended = f"Stopped playing on {name}.", "info", ""
+        elif reason == "console_shutdown":
+            text = f"{name} went to rest mode or was turned off."
+            level, ended = "warn", text
+        elif quit.get("text") or failure.get("message"):
+            text = explain(reason, f"{name}: " + str(quit.get("text") or failure.get("message")))
+            level, ended = "error", text
+        elif was in ("waking", "connecting"):
+            text = f"{name} could not be reached for playing."
+            level, ended = "error", text
+        elif event.get("exit") not in (0, None):
+            text = f"The connection to {name} broke off."
+            level, ended = "warn", text
+        else:
+            text = f"{name} ended the connection."
+            level, ended = "warn", text
+        with self.lock:
+            self.ended = ended
+        self._news(text, level)
+
+    def login_pin(self, pin) -> dict:
+        """The passcode of the console's user, when it asks for it (never kept, never logged)."""
+        pin = re.sub(r"\s", "", pin) if isinstance(pin, str) else ""
+        with self.lock:
+            session, wanted = self.session, self.pin_wanted
+        if session is None or wanted is None:
+            return {"ok": False, "text": "The console asks for no passcode now."}
+        if not re.fullmatch(r"\d{4,8}", pin):
+            return {"ok": False, "text": "The passcode is the digits you enter on the console to sign in."}
+        if not session.command({"login_pin": pin}):
+            return {"ok": False, "text": "The connection is gone."}
+        with self.lock:
+            self.pin_wanted = None
+        self.changed()
+        return {"ok": True, "text": "Sent to the console."}
+
+    def standby(self) -> dict:
+        """Puts the console into rest mode; the session ends with it."""
+        with self.lock:
+            session = self.session
+            if session is None or self.status != "playing":
+                return {"ok": False, "text": "Not playing now."}
+            self.resting = True
+        if not session.command({"cmd": "standby"}):
+            return {"ok": False, "text": "The connection is gone."}
+        return {"ok": True, "text": "The console goes to rest mode."}
 
     def feed(self, pad: dict) -> None:
         """Each new state of the controller you hold (never the demo's), while playing."""

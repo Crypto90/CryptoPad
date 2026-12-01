@@ -159,11 +159,21 @@
         </div>
 
         <div class="card console-missing" id="console-missing" hidden>
-          <h3>Remote Play is not in this CryptoPad</h3>
-          <p>This build came without controltogether-pad, the program that talks to the console. The next release brings it.</p>
+          <h3 id="console-missing-title">Remote Play is not in this CryptoPad</h3>
+          <p id="console-missing-text">This build came without controltogether-pad, the program that talks to the console. The next release brings it.</p>
         </div>
 
         <div class="console-now" id="console-now" hidden></div>
+
+        <div class="card form-card console-passcode" id="console-passcode-card" hidden>
+          <h3>The console asks for your passcode</h3>
+          <p id="console-passcode-text">The user signed in on the console has a passcode. Enter it here, as you would on the console.</p>
+          <form id="console-passcode-form" class="row">
+            <input id="console-passcode" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Passcode" aria-label="Passcode of the console's user">
+            <button type="submit" class="button primary">Send</button>
+          </form>
+          <p class="fine">Sent to the console only, never kept.</p>
+        </div>
 
         <div class="card form-card" id="psn-card">
           <h3>Your PlayStation account</h3>
@@ -188,7 +198,7 @@
 
         <div class="card form-card" id="consoles-card">
           <h3>Your consoles</h3>
-          <p>Remote Play must be on: on the PS5 under Settings › System › Remote Play, on the PS4 under Settings › Remote Play Connection Settings.</p>
+          <p>Remote Play must be on: on the PS5 under Settings › System › Remote Play, on the PS4 (system software 8.0 or newer) under Settings › Remote Play Connection Settings.</p>
           <div class="row">
             <button type="button" class="button primary" id="console-find">Find consoles</button>
             <form id="console-address-form" class="row grow">
@@ -198,6 +208,7 @@
           </div>
           <p class="result" id="console-result" role="status"></p>
           <div class="console-list" id="console-list"></div>
+          <p class="fine" id="console-system-note" hidden></p>
         </div>
 
         <div class="card form-card console-link" id="console-link-card" hidden>

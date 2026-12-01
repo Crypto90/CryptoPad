@@ -367,6 +367,16 @@ def create_app(core: Core) -> Flask:
     def console_stop():
         return jsonify(consoles().stop())
 
+    @app.post("/api/console/passcode")
+    @local_only
+    def console_passcode():
+        return jsonify(consoles().login_pin(text(body().get("pin"))))
+
+    @app.post("/api/console/rest")
+    @local_only
+    def console_rest():
+        return jsonify(consoles().standby())
+
     @app.post("/api/console/forget")
     @local_only
     def console_forget():
