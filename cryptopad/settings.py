@@ -116,6 +116,8 @@ def defaults() -> dict:
         "supporter_key": "",
         "supporter_from_code": False,
         "owner": "",
+        "inst_seed": "",
+        "proofs": [],
         "skins_owned": [],
         "codes": [],
         "skin_credits": {},
@@ -159,7 +161,10 @@ class Settings:
         self.data["look"] = clean_look(self.data["look"])
         if not isinstance(self.data.get("owner"), str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}", self.data["owner"]):
             self.data["owner"] = new_owner_token()
-        for k in ("skins_owned", "codes", "seen_skins"):
+        from .ownership import installation_public, new_installation_seed
+        if not installation_public(self.data.get("inst_seed") or ""):
+            self.data["inst_seed"] = new_installation_seed()
+        for k in ("skins_owned", "codes", "seen_skins", "proofs"):
             if not isinstance(self.data.get(k), list):
                 self.data[k] = []
         if not isinstance(self.data.get("skin_credits"), dict):

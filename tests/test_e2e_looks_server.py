@@ -62,6 +62,16 @@ def server(tmp_path_factory):
 
     env = {**os.environ, "PSRPT_LOOKS_DIR": str(looks), "PSRPT_SUPPORTER_PUBKEY": supporter_keys.public}
 
+    # The proof key, as the user makes it on the server (a server from before proofs has none)
+    proof_pub = ""
+    made = subprocess.run(["php", str(web / "psrpt_looks.php"), "proofkey", str(root / "proof.key")],
+                          capture_output=True, text=True, env=env)
+    if made.returncode == 0 and "PSRPT_PROOF_PUBKEY" in made.stdout:
+        proof_pub = made.stdout.split("):", 1)[1].split()[0]
+        (web / "psrpt_looks.config.php").write_text(
+            "<?php return ['PSRPT_LOOKS_DIR' => " + json.dumps(str(looks)) + ", 'PSRPT_SUPPORTER_PUBKEY' => '"
+            + supporter_keys.public + "', 'PSRPT_LOOKS_PROOF_KEY' => " + json.dumps(str(root / "proof.key")) + "];\n")
+
     def issue(*what):
         out = subprocess.run(["php", str(web / "psrpt_looks.php"), "issue", "order-" + str(time.time()), *what],
                              capture_output=True, text=True, env=env, check=True)
@@ -77,7 +87,7 @@ def server(tmp_path_factory):
             break
         except OSError:
             time.sleep(0.1)
-    yield {"url": url, "skin_keys": skin_keys, "supporter_keys": supporter_keys, "issue": issue}
+    yield {"url": url, "skin_keys": skin_keys, "supporter_keys": supporter_keys, "issue": issue, "proof_pub": proof_pub}
     proc.terminate()
     proc.wait(timeout=5)
 
@@ -87,7 +97,8 @@ def skins(server, tmp_path, monkeypatch):
     monkeypatch.setenv("CRYPTOPAD_DATA", str(tmp_path))
     settings = Settings()
     return Skins(settings, folder=str(tmp_path / "skins"), skin_key=server["skin_keys"].public,
-                 supporter_key=server["supporter_keys"].public, server=LooksServer(server["url"]))
+                 supporter_key=server["supporter_keys"].public, server=LooksServer(server["url"]),
+                 proof_key=server["proof_pub"], proofs_needed_from=0)
 
 
 def test_only_what_is_out_and_signed(skins):
@@ -157,3 +168,65 @@ def test_supporter_has_every_skin(server, skins):
     assert skins.owned("look-skin") and skins.owned("classic-one")
     # A key of anybody else is not taken
     assert not skins.set_supporter_key(KeyPair().supporter_key())["ok"]
+
+
+# ------------------------------------------------------------------ ownership proofs (a server with a proof key)
+
+def _proofs(server):
+    if not server["proof_pub"]:
+        pytest.skip("this looks server gives out no ownership proofs")
+
+
+def test_a_bought_skin_comes_with_its_proof(server, skins):
+    _proofs(server)
+    skins.refresh(wait=True)
+    code = server["issue"]("skin:classic-one")
+    assert skins.redeem(code)["ok"]
+    assert skins.settings.get("proofs"), "the redeem answer carries proofs"
+    assert skins.proven() == {"classic-one"}
+    assert skins.owned("classic-one")
+    # Written into the settings file by hand: no longer a skin of yours
+    skins.settings.update(skins_owned=skins.settings.get("skins_owned") + ["look-skin"])
+    assert not skins.owned("look-skin")
+
+
+def test_proofs_are_fetched_again_by_the_token(server, skins):
+    _proofs(server)
+    code = server["issue"]("skin:classic-one")
+    assert skins.redeem(code)["ok"]
+    skins.settings.update(proofs=[], codes=[code])
+    skins._sync_proofs()
+    assert skins.proven() == {"classic-one"}
+
+
+def test_choosing_brings_the_new_proof(server, skins):
+    _proofs(server)
+    skins.refresh(wait=True)
+    code = server["issue"]("credits:1")
+    assert skins.redeem(code)["ok"]
+    assert skins.choose(code[-4:], "look-skin")["ok"]
+    assert "look-skin" in skins.proven()
+
+
+def test_a_copied_token_gets_no_proofs(server, skins, tmp_path, monkeypatch):
+    _proofs(server)
+    code = server["issue"]("skin:classic-one")
+    assert skins.redeem(code)["ok"]
+    # Another installation key with the same owner token (a settings file copied, its key made anew)
+    from cryptopad.ownership import new_installation_seed
+    monkeypatch.setenv("CRYPTOPAD_DATA", str(tmp_path / "copy"))
+    copy = Skins(Settings(), folder=str(tmp_path / "copy" / "skins"), skin_key=server["skin_keys"].public,
+                 supporter_key=server["supporter_keys"].public, server=LooksServer(server["url"]),
+                 proof_key=server["proof_pub"], proofs_needed_from=0)
+    copy.settings.update(owner=skins.settings.get("owner"), inst_seed=new_installation_seed(), codes=[code],
+                         skins_owned=["classic-one"])
+    copy._sync_proofs()
+    assert copy.settings.get("proofs") == [] and not copy.owned("classic-one")
+
+
+def test_release_takes_the_proofs_away(server, skins):
+    _proofs(server)
+    code = server["issue"]("skin:classic-one")
+    assert skins.redeem(code)["ok"] and skins.proven()
+    assert skins.release()["ok"]
+    assert skins.settings.get("proofs") == [] and not skins.owned("classic-one")

@@ -22,7 +22,7 @@ import struct
 import threading
 import time
 
-from . import keys, paths, supporter
+from . import keys, ownership, paths, supporter
 from .looksserver import LooksServer, ServerError
 from .skinfile import SkinError, read_skin_file
 
@@ -67,11 +67,15 @@ def _today() -> datetime.date:
 class Skins:
     def __init__(self, settings, folder: str | None = None, skin_key: str = keys.SKIN_PUBLIC_KEY,
                  supporter_key: str = keys.SUPPORTER_PUBLIC_KEY, server: LooksServer | None = None,
+                 proof_key: str = keys.PROOF_PUBLIC_KEY, proofs_needed_from: int = keys.PROOFS_NEEDED_FROM,
                  log=None):
         self.settings = settings
         self.folder = folder or os.path.join(paths.data_dir(), "skins")
         self.skin_key = skin_key
         self.supporter_pub = supporter_key
+        self.proof_key = proof_key
+        self.proofs_needed_from = proofs_needed_from
+        self._proof_cache = {}  # proof text -> what check_proof said of it (signature checked once)
         self.server = server or LooksServer(settings.get("server") or keys.LOOKS_URL)
         self.log = log or (lambda text, level="info": None)
         self.lock = threading.RLock()
@@ -140,8 +144,39 @@ class Skins:
     def supporter_status(self) -> dict:
         return supporter.check_key(self.settings.get("supporter_key") or "", self.supporter_pub)
 
+    def inst(self) -> str:
+        """This installation's public key, sent with redeem, choose, move and proof."""
+        return ownership.installation_public(self.settings.get("inst_seed") or "")
+
+    def proofs_needed(self) -> bool:
+        """Whether only proofs count (a build with a proof key, from its day on)."""
+        return bool(self.proof_key) and time.time() >= self.proofs_needed_from
+
+    def proven(self) -> set:
+        """The skins this installation's valid proofs name: signed by the proof key, for its own key, not run out."""
+        if not self.proof_key:
+            return set()
+        mine = self.inst()
+        now = time.time()
+        out = set()
+        for text in self.settings.get("proofs") or []:
+            got = self._proof_cache.get(text)
+            if got is None:
+                got = ownership.check_proof(text, self.proof_key, now)
+                self._proof_cache[text] = got
+            if got.get("state") in ("valid", "expired") and got.get("kind") == "skin" and got.get("inst") == mine \
+                    and now < got.get("exp", 0):
+                out.add(got["id"])
+        return out
+
+    def bought(self, skin_id: str) -> bool:
+        """Yours for good: a proof names it (or, while the list still counts, the list from 0.3.0 does)."""
+        if skin_id in self.proven():
+            return True
+        return not self.proofs_needed() and skin_id in (self.settings.get("skins_owned") or [])
+
     def owned(self, skin_id: str) -> bool:
-        return self.supporter_status()["valid"] or skin_id in (self.settings.get("skins_owned") or [])
+        return self.supporter_status()["valid"] or self.bought(skin_id)
 
     def skin(self, skin_id: str):
         with self.lock:
@@ -183,6 +218,7 @@ class Skins:
             self._take_catalogue(answer)
             self._fetch_files()
             self._sync_codes()
+            self._sync_proofs()
             self._renew_if_due()
         finally:
             with self.lock:
@@ -291,6 +327,9 @@ class Skins:
             else:
                 all_credits.pop(code, None)
             changes = {"skins_owned": owned + added, "codes": codes, "skin_credits": all_credits}
+            proofs = self._proofs_of(answer)
+            if proofs:
+                changes["proofs"] = proofs
             member = answer.get("member")
             key = answer.get("key")
             if member == "active" and isinstance(key, str) and supporter.check_key(key, self.supporter_pub)["valid"]:
@@ -299,11 +338,36 @@ class Skins:
         return {"added": added, "credits": credits, "member": member if isinstance(member, str) else "",
                 "looks": [x for x in answer.get("looks", []) if isinstance(x, str)]}
 
+    @staticmethod
+    def _proofs_of(answer: dict) -> list:
+        """The proofs an answer carries (well-formed text only); [] when it carries none."""
+        got = answer.get("proofs")
+        if not isinstance(got, list):
+            return []
+        return [p for p in got if isinstance(p, str) and p.startswith(ownership.PREFIX) and len(p) <= ownership.MAX_TEXT][:500]
+
+    def _sync_proofs(self):
+        """Fresh proofs for what this installation owns (the server knows its codes by its token)."""
+        if not self.settings.get("codes") and not self.settings.get("proofs"):
+            return
+        try:
+            answer = self.server.post("proof", owner=self.settings.get("owner"), inst=self.inst())
+        except ServerError as e:
+            code = e.body.get("code", "")
+            if code == "other_installation":
+                self.log("The server binds this computer's purchases to another installation key.", "warn")
+            elif code not in ("no_proofs", "rate_limited") and e.status not in (400, 404):
+                self.log(f"Proofs of your purchases could not be fetched: {e}", "warn")
+            return
+        proofs = self._proofs_of(answer)
+        if proofs:
+            self.settings.update(proofs=proofs)
+
     def _sync_codes(self):
         """What each redeemed code holds now: another computer may have chosen with it meanwhile."""
         for code in self.settings.get("codes"):
             try:
-                self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner")))
+                self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner"), inst=self.inst()))
             except ServerError as e:
                 if e.status in (404, 410):
                     self.log(f"The code ending in {code[-4:]} no longer works: {e}", "warn")
@@ -346,7 +410,7 @@ class Skins:
             return {"ok": False, "text": "This is not a code: a code has 16 letters and digits, such as ABCD-EFGH-JKLM-NPQR."}
 
         def work():
-            got = self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner")))
+            got = self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner"), inst=self.inst()))
             names = [self.name_of(s) for s in got["added"]]
             parts = []
             if names:
@@ -374,7 +438,7 @@ class Skins:
             return {"ok": False, "text": "This skin cannot be chosen."}
 
         def work():
-            self._take_answer(code, self.server.post("choose", code=code, owner=self.settings.get("owner"), skin=skin_id))
+            self._take_answer(code, self.server.post("choose", code=code, owner=self.settings.get("owner"), skin=skin_id, inst=self.inst()))
             self.log(f"Chose {self.name_of(skin_id)} with the code ending in {code_end}.", "success")
             return {"ok": True, "text": f"{self.name_of(skin_id)} is yours for good."}
 
@@ -392,7 +456,7 @@ class Skins:
     def release(self) -> dict:
         def work():
             answer = self.server.post("release", owner=self.settings.get("owner"))
-            self.settings.update(codes=[], skin_credits={}, skins_owned=[],
+            self.settings.update(codes=[], skin_credits={}, skins_owned=[], proofs=[],
                                  **({"supporter_key": "", "supporter_from_code": False}
                                     if self.settings.get("supporter_from_code") else {}))
             n = answer.get("released", 0)
@@ -425,7 +489,7 @@ class Skins:
             return {"ok": False, "text": "Enter the code and the 6 digits from the e-mail."}
 
         def work():
-            self._take_answer(code, self.server.post("move_confirm", code=code, owner=self.settings.get("owner"),
+            self._take_answer(code, self.server.post("move_confirm", code=code, owner=self.settings.get("owner"), inst=self.inst(),
                                                      number=number.strip()))
             return {"ok": True, "text": "The code is moved here, in the place of the computer used longest ago."}
 
@@ -456,7 +520,8 @@ class Skins:
 
     def state(self) -> dict:
         status = self.supporter_status()
-        owned_list = set(self.settings.get("skins_owned"))
+        proven = self.proven()
+        listed = set(self.settings.get("skins_owned")) if not self.proofs_needed() else set()
         today = _today()
         with self.lock:
             items = []
@@ -467,8 +532,9 @@ class Skins:
                         new = 0 <= (today - datetime.date.fromisoformat(i["lookFrom"])).days < 7
                     except ValueError:
                         new = False
-                items.append({**i, "owned": status["valid"] or i["id"] in owned_list,
-                              "bought": i["id"] in owned_list, "here": i["id"] in self.files, "new": new,
+                bought = i["id"] in proven or i["id"] in listed
+                items.append({**i, "owned": status["valid"] or bought,
+                              "bought": bought, "here": i["id"] in self.files, "new": new,
                               "kofiUrl": keys.kofi_item(i["kofi"]) if i["kofi"] else keys.KOFI_SHOP,
                               "lookKofiUrl": keys.kofi_item(i["lookKofi"]) if i["lookKofi"] else ""})
             return {

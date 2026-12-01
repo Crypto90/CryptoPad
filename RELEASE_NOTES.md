@@ -1,22 +1,14 @@
-# CryptoPad 0.3.1: new icon, and a name for its publisher
+# CryptoPad 0.3.2: your purchases, proven
 
 ### Better
 
-- **A new icon** for CryptoPad on Windows, macOS and in the panel: the controller in CryptoPad's
-  colours on a dark tile, drawn sharp from 16 pixels up (the taskbar and the Dock included).
-- **A publisher name instead of "Unknown":** the Windows program now carries its details: the
-  publisher GamerNova.net, the product name, version and copyright, as ControlTogether's does. Windows
-  shows them in the Task Manager, the autostart list and the file's properties. (The warning Windows
-  shows when a downloaded file is opened for the first time reads the publisher from a digital
-  signature only; CryptoPad is not signed yet.)
-- On macOS, Finder's Get Info shows CryptoPad's copyright.
-
-### Fixed
-
-- The controller on the panel's stage now changes at once when you pick another free colour (in
-  0.3.0 it changed only after switching the controller shape; OBS was not affected).
-
-Coming from 0.3.0: **Update now** in the bar at the top of CryptoPad updates it with one click.
+- **Proofs of what you bought.** With every code you redeem and every skin you choose, the skins
+  server now signs a proof for each skin of yours, bound to a key this installation makes for itself.
+  CryptoPad checks it on your computer, offline, and fetches fresh ones by itself while it is online.
+  The same proofs work in ControlTogether.
+- Nothing changes for you: skins you bought stay yours. Until 1 March 2027 CryptoPad also counts what
+  it noted before, so that everybody's proofs arrive first.
+- Supporter keys work as before.
 
 ### Downloads
 
