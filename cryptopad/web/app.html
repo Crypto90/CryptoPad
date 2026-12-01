@@ -155,7 +155,7 @@
       <div class="panel" data-panel="console" role="tabpanel" hidden>
         <div class="section-head">
           <h2>Play on the console</h2>
-          <p>The controller on this computer plays on your PS5 or PS4 over Remote Play: only the controller, no picture. CryptoPad keeps showing it in OBS.</p>
+          <p>The controller on this computer plays on your PS5, PS4 or ControlTogether game computer: only the controller, no picture. CryptoPad keeps showing it in OBS.</p>
         </div>
 
         <div class="card console-missing" id="console-missing" hidden>
@@ -177,7 +177,7 @@
 
         <div class="card form-card" id="psn-card">
           <h3>Your PlayStation account</h3>
-          <p id="psn-text">Needed once, to link a console. Sign in on PlayStation's page, then paste the address the page ends on.</p>
+          <p id="psn-text">For PlayStations only, once: sign in on PlayStation's page, then paste the address the page ends on. Game computers don't need it.</p>
           <div class="psn-done" id="psn-done" hidden>
             <span class="pill good">Linked</span>
             <button type="button" class="link-small as-link" id="psn-again">Sign in with another account</button>
@@ -197,12 +197,12 @@
         </div>
 
         <div class="card form-card" id="consoles-card">
-          <h3>Your consoles</h3>
-          <p>Remote Play must be on: on the PS5 under Settings › System › Remote Play, on the PS4 (system software 8.0 or newer) under Settings › Remote Play Connection Settings.</p>
+          <h3>Consoles and game computers</h3>
+          <p>A PlayStation needs Remote Play on: on the PS5 under Settings › System › Remote Play, on the PS4 (system software 8.0 or newer) under Settings › Remote Play Connection Settings. A game computer (Steam Machine, Steam Deck or PC) needs ControlTogether's game computer service running.</p>
           <div class="row">
-            <button type="button" class="button primary" id="console-find">Find consoles</button>
+            <button type="button" class="button primary" id="console-find">Find on this network</button>
             <form id="console-address-form" class="row grow">
-              <input id="console-address" autocomplete="off" spellcheck="false" placeholder="Or its IP address, such as 192.168.1.20" aria-label="The console's IP address">
+              <input id="console-address" autocomplete="off" spellcheck="false" placeholder="Or its IP address, such as 192.168.1.20" aria-label="The IP address of a console or game computer">
               <button type="submit" class="button">Look there</button>
             </form>
           </div>
@@ -220,6 +220,17 @@
             <button type="button" class="button" id="console-link-cancel">Not now</button>
           </form>
           <p class="result" id="console-link-result" role="status"></p>
+        </div>
+
+        <div class="card form-card console-link" id="gc-pair-card" hidden>
+          <h3 id="gc-pair-title">Pair with this game computer</h3>
+          <p id="gc-pair-text"></p>
+          <form id="gc-pair-form" class="row">
+            <input id="gc-pair-pin" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 digits" aria-label="PIN shown on the game computer's screen">
+            <button type="submit" class="button primary" id="gc-pair-send">Pair</button>
+            <button type="button" class="button" id="gc-pair-cancel">Cancel</button>
+          </form>
+          <p class="fine">Once paired, it lists this computer as “CryptoPad on …”, and you can remove it there any time.</p>
         </div>
 
         <p class="fine about-helper" id="console-about"></p>

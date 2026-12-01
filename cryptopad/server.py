@@ -367,6 +367,21 @@ def create_app(core: Core) -> Flask:
     def console_stop():
         return jsonify(consoles().stop())
 
+    @app.post("/api/console/pair")
+    @local_only
+    def console_pair():
+        return jsonify(consoles().pair(text(body().get("key"))))
+
+    @app.post("/api/console/pair-pin")
+    @local_only
+    def console_pair_pin():
+        return jsonify(consoles().pair_pin(text(body().get("pin"))))
+
+    @app.post("/api/console/pair-cancel")
+    @local_only
+    def console_pair_cancel():
+        return jsonify(consoles().pair_cancel())
+
     @app.post("/api/console/passcode")
     @local_only
     def console_passcode():
