@@ -55,8 +55,8 @@ if sys.platform == "darwin":
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
             # Play on the console (macOS 15+): asked once, for controltogether-pad, which CryptoPad starts
-            "NSLocalNetworkUsageDescription": "CryptoPad finds your PS5 or PS4 on your network and sends your "
-                                              "controller to it when you play on the console.",
+            "NSLocalNetworkUsageDescription": "CryptoPad finds your PS5, PS4 or ControlTogether game computer on "
+                                              "your network and sends your controller to it when you play there.",
             "NSHumanReadableCopyright": COPYRIGHT,
         },
     )

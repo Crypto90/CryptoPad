@@ -188,6 +188,9 @@ Adaptive triggers, the touchpad's surface and motion are not passed on yet.
   PS4 with system software 8.0 or newer, on the same network (or reachable, such as through a VPN).
 - **The first time**, macOS asks whether CryptoPad may find devices on your local network (allow
   it), and Windows may ask about its firewall for `controltogether-pad` (allow private networks).
+  If a search on a Mac finds nothing, allow CryptoPad under *System Settings › Privacy & Security ›
+  Local Network*.
+- **A game computer** from before ControlTogether 1.0 needs its TV or screen on to play.
 - The console's keys stay in `consoles.json` in CryptoPad's data folder, readable by you only. The
   program's own log of the last session is `controltogether-pad.log` next to it.
 

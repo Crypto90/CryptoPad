@@ -369,12 +369,28 @@ def check_version(command: list) -> dict:
     return {"state": "ok", "version": str(v.get("version") or ""), "text": ""}
 
 
+LOCAL_NETWORK = "On a Mac, allow CryptoPad under System Settings › Privacy & Security › Local Network."
+SCREEN_ON = "Turn on the game computer's TV or screen: an older game computer needs it on to play."
+
+
+def _system() -> str:
+    return sys.platform
+
+
+def _and(text: str, hint: str) -> str:
+    text = text.strip()
+    return (text if text.endswith((".", "!", "?")) else text + ".") + " " + hint
+
+
 def explain(code: str, text: str) -> str:
-    """The program's message, with what to do where CryptoPad knows more."""
-    if code == "network" and sys.platform == "darwin":
-        return text.rstrip(".") + ". Allow CryptoPad under System Settings › Privacy & Security › Local Network."
-    if code == "network" and sys.platform == "win32":
-        return text.rstrip(".") + ". If Windows asked about the firewall, allow controltogether-pad on private networks."
+    """The program's message as it is (it names the cause), with what to do where CryptoPad knows more."""
+    if code in ("network", "no_answer", "local_network") and _system() == "darwin":
+        # macOS's Local Network privacy: the program's packets go out, the answers are filtered away
+        return _and(text, LOCAL_NETWORK)
+    if code == "network" and _system() == "win32":
+        return _and(text, "If Windows asked about the firewall, allow controltogether-pad on private networks.")
+    if code == "cannot_share":
+        return _and(text, SCREEN_ON)
     return text
 
 
@@ -618,6 +634,8 @@ class Consoles:
             return {"ok": False, "text": explain(e.code, e.text)}
         finally:
             self._done()
+        # On a Mac without Local Network access the program hears no answer and says so
+        filtered = any(e.get("event") == "warning" and e.get("code") == "local_network" for e in events)
         found = {}
         for e in events:
             host = clean_host(e.get("host"))
@@ -657,8 +675,11 @@ class Consoles:
                 self._save()
         self.changed()
         if not found:
-            return {"ok": False, "text": "Nothing answered. Is the console on, or in rest mode with Remote Play allowed? "
-                                         "Does the game computer run ControlTogether's service? Or type its address."}
+            text = ("Nothing answered. Is the console on, or in rest mode with Remote Play allowed? Does the game "
+                    "computer run ControlTogether's service? Or type its address.")
+            if filtered or _system() == "darwin":
+                text = _and(text, LOCAL_NETWORK)
+            return {"ok": False, "text": text, "localNetwork": filtered}
         names = ", ".join(f["name"] for f in found.values())
         return {"ok": True, "text": f"Found: {names}."}
 
@@ -863,7 +884,8 @@ class Consoles:
                 pairing["again"] = True  # the same PIN stays up there, for a few more tries
                 return
             text = {
-                "no_answer": f"{name} does not answer. Is its game computer service running, and is it on this network?",
+                "no_answer": explain("no_answer", f"{name} does not answer. Is its game computer service running, and "
+                                                  "is it on this network?"),
                 "app_only": f"Only the ControlTogether app is open on {name}: set it up as a game computer there first.",
                 "pin_expired": f"{name}'s PIN has run out. Pair again for a new one.",
                 "too_many_tries": f"The PIN was wrong too often. Pair again for a new one on {name}'s screen.",
@@ -1005,6 +1027,8 @@ class Consoles:
                 self.pin_wanted = {"incorrect": bool(event.get("incorrect"))}
             self._news(f"{name} asks for your passcode." if not event.get("incorrect")
                        else f"{name} did not take that passcode.", "warn")
+        elif kind == "warning" and event.get("code") == "local_network":
+            self.log(explain("local_network", str(event.get("message") or "Nothing answered on the network.")), "warn")
         elif kind == "warning":
             if not self.warned:  # one is enough to know; CryptoPad's own lines should never cause it
                 self.warned = True

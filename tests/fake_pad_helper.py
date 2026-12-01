@@ -14,6 +14,8 @@ What it does on purpose, to try CryptoPad's side:
   GAMING-PC (port 9500, busy with "Alex on MacBook" until taken over), Studio-Mac (only the app
   open) and Desk-PC (no screen for the PIN, somebody has to choose what to share, no controller
   plugged in). The PIN is 87654321; 00000000 has run out; three wrong tries are too many.
+- FAKE_PAD_SCREEN_OFF=1: play on a game computer ends with cannot_share (its TV is off).
+  FAKE_PAD_FILTERED=1: discover hears nothing and warns local_network, as on a Mac without access.
 - While playing: Cross gives rumble, Circle haptics (with --dualsense), Triangle the light bar,
   Options the console's vibration setting "weak"; PS with Create ends the session as the console
   would (quit and error console_disconnected, exit 1).
@@ -235,6 +237,10 @@ def game_computer(a):
             fail("not_paired", "It does not know this computer: pair again.")
         note("play", dualsense=a.dualsense, retry=a.retry_seconds, port=a.port, target="gc")
         out({"event": "waiting", "for": "choice" if g.get("choice") else "picture"})
+        if os.environ.get("FAKE_PAD_SCREEN_OFF"):
+            text = "The game computer's screen sharing did not start: its screen is off."
+            out({"event": "quit", "reason": "cannot_share", "text": text, "detail": "The system's screen sharing said no."})
+            fail("cannot_share", text)
         if g["state"] == "busy":
             out({"event": "busy", "busy_with": g["busy_with"]})
             line = sys.stdin.readline()
@@ -288,6 +294,11 @@ def main():
         fail("bad_arguments", "The command line is wrong.", 2)
     note("start")
     if a.command == "discover":
+        if os.environ.get("FAKE_PAD_FILTERED"):
+            out({"event": "warning", "code": "local_network",
+                 "message": "Nothing answered: macOS may not let this app see the local network."})
+            out({"event": "done"})
+            return 0
         for c in CONSOLES:
             if a.host and c["host"] != a.host:
                 continue

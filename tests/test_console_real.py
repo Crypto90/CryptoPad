@@ -80,8 +80,8 @@ def test_the_panels_pairing_where_no_game_computer_answers(tmp_path):
     deadline = time.monotonic() + 60
     while c.state()["pairing"] and time.monotonic() < deadline:
         time.sleep(0.1)
-    assert c.state()["pairResult"] == {"ok": False, "text": "Loopback does not answer. Is its game computer service "
-                                                             "running, and is it on this network?"}
+    result = c.state()["pairResult"]
+    assert not result["ok"] and result["text"].startswith("Loopback does not answer. Is its game computer service running")
 
 
 def test_a_game_computer_session_nobody_answers(tmp_path):
