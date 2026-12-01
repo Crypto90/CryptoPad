@@ -572,3 +572,28 @@ def test_the_pairing_api(fake, tmp_path, monkeypatch):
     assert wait_for(lambda: c.status == "playing")
     assert post("/api/console/stop", {}).json["ok"]
     assert wait_for(lambda: c.status == "idle")
+
+
+def test_a_game_computer_with_its_screen_off(consoles, monkeypatch):
+    consoles.discover()
+    assert paired(consoles, STEAM)["ok"]
+    monkeypatch.setenv("FAKE_PAD_SCREEN_OFF", "1")
+    consoles.play(STEAM)
+    assert wait_for(lambda: consoles.status == "idle" and consoles.session is None)
+    assert consoles.state()["ended"] == ("Steam-Machine: The game computer's screen sharing did not start: its screen is off. "
+                                         + console.SCREEN_ON)
+    assert ("warn", "Remote Play (cannot_share): The system's screen sharing said no.") in consoles.said
+
+
+def test_a_mac_that_hears_nothing(consoles, monkeypatch):
+    monkeypatch.setenv("FAKE_PAD_FILTERED", "1")
+    r = consoles.discover()
+    assert not r["ok"] and r["localNetwork"] and r["text"].endswith(console.LOCAL_NETWORK)
+    monkeypatch.delenv("FAKE_PAD_FILTERED")
+    monkeypatch.setattr(console, "_system", lambda: "darwin")
+    r = consoles.discover(host="192.0.2.99")  # nothing there, no warning: on a Mac the hint anyway
+    assert r["text"].endswith(console.LOCAL_NETWORK) and not r["localNetwork"]
+    assert console.explain("no_answer", "It does not answer.") == "It does not answer. " + console.LOCAL_NETWORK
+    monkeypatch.setattr(console, "_system", lambda: "linux")
+    assert console.explain("no_answer", "It does not answer.") == "It does not answer."
+    assert "Local Network" not in consoles.discover(host="192.0.2.99")["text"]

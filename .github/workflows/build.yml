@@ -58,6 +58,12 @@ jobs:
       - name: Build
         run: pyinstaller --noconfirm CryptoPad.spec
 
+      - name: Local Network question (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # Without it, macOS asks without a reason, and Play on the console hears no console or game computer
+          /usr/libexec/PlistBuddy -c "Print :NSLocalNetworkUsageDescription" dist/CryptoPad.app/Contents/Info.plist
+
       - name: Package (macOS)
         if: runner.os == 'macOS'
         run: ditto -c -k --keepParent dist/CryptoPad.app dist/CryptoPad-macOS.zip
