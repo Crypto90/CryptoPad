@@ -19,10 +19,11 @@ ACCOUNT = "AQAAAAAAAAA="
 PS5 = "a1b2c3d4e5f6"
 PS4 = "0a0b0c0d0e0f"
 OFFICE = "aabbccddeeff"
-STEAM = "gc-7f3a9c01"
-GAMING_PC = "gc-55aa1002"
-STUDIO = "gc-0c0ffe03"
-GC_SECRETS = ("87654321", "a1a1a1a1", "5e5e5e5e")
+STEAM = "gc-" + "7f3a9c01" * 4
+GAMING_PC = "gc-" + "55aa1002" * 4
+STUDIO = "gc-" + "0c0ffe03" * 4
+DESK = "gc-" + "d35c0004" * 4
+GC_SECRETS = ("87654321", "5e5e5e5e")
 SECRETS = ("6334356135653266", "00112233445566778899aabbccddeeff", "12345678", ACCOUNT)
 
 
@@ -146,7 +147,7 @@ def test_the_panel_learns_the_version(consoles, monkeypatch):
 
 def test_run_reads_lines_and_errors(fake):
     events = run(COMMAND, ["discover"])
-    assert [e["event"] for e in events] == ["console"] * 3 + ["game_computer"] * 3 + ["done"]
+    assert [e["event"] for e in events] == ["console"] * 3 + ["game_computer"] * 4 + ["done"]
     with pytest.raises(console.HelperError) as e:
         run(COMMAND, ["register", "--host", "192.0.2.10", "--target", "ps5"], secret={"pin": "0", "account_id": ACCOUNT})
     assert e.value.code == "register_failed"
@@ -383,42 +384,70 @@ def test_game_computers_are_found_with_the_consoles(consoles):
     assert consoles.discover()["ok"]
     rows = {r["key"]: r for r in consoles.state()["consoles"]}
     assert rows[STEAM] == {"key": STEAM, "name": "Steam-Machine", "target": "gc", "host": "192.0.2.30", "state": "ready",
-                           "linked": False, "kind": "steammachine", "system": "steamos", "busyWith": "", "version": "0.9.9",
-                           "canWake": True}
-    assert (rows[GAMING_PC]["state"], rows[GAMING_PC]["busyWith"]) == ("busy", "a ControlTogether session")
-    assert rows[STUDIO]["state"] == "app_only" and rows[STUDIO]["canWake"] is False
+                           "linked": False, "kind": "steammachine", "system": "linux", "busyWith": "", "game": "Celeste",
+                           "version": "0.9.9", "canWake": True}
+    assert (rows[GAMING_PC]["state"], rows[GAMING_PC]["busyWith"], rows[GAMING_PC]["canWake"]) == ("busy", "Alex on MacBook", False)
+    assert rows[STUDIO]["state"] == "app_only"
     assert rows[PS5]["target"] == "ps5" and "kind" not in rows[PS5]
+    assert consoles.found[GAMING_PC]["port"] == 9500
 
 
 def test_pairing_with_the_pin_on_its_screen(consoles, fake, tmp_path):
     consoles.discover()
-    assert "app is open" in consoles.pair(STUDIO)["text"]  # only the app: nothing to pair with
+    assert "set it up as a game computer" in consoles.pair(STUDIO)["text"]  # only the app: nothing to pair with
     assert consoles.pair_pin("87654321")["ok"] is False  # nothing asked yet
     assert consoles.pair(STEAM)["ok"]
     assert "Already pairing" in consoles.pair(STEAM)["text"]
     assert wait_for(lambda: consoles.state()["pairing"]["stage"] == "pin")
+    assert consoles.state()["pairing"]["onScreen"] is True and consoles.state()["pairing"]["seconds"] == 300
     assert "8 digits" in consoles.pair_pin("123")["text"]
     assert consoles.pair_pin("8765 4321")["ok"]
     assert wait_for(lambda: consoles.state()["pairing"] is None)
     assert consoles.state()["pairResult"] == {"ok": True, "text": "Paired with Steam-Machine: it can be played on now."}
     assert {r["key"]: r for r in consoles.state()["consoles"]}[STEAM]["linked"]
-    saved = json.loads((tmp_path / "data" / "consoles.json").read_text())["consoles"][STEAM]
-    assert saved["pair_key"] == "5e" * 32 and saved["app_id"] == "a1" * 16 and saved["id"] == "7f3a9c01"
-    assert (saved["target"], saved["port"], saved["wake"], saved["kind"]) == ("gc", 9310, ["aa:bb:cc:dd:ee:01"], "steammachine")
+    saved = json.loads((tmp_path / "data" / "consoles.json").read_text())
+    gc = saved["consoles"][STEAM]
+    assert gc["pair_key"] == "5e" * 32 and gc["app_id"] == "a1" * 16 and gc["id"] == "7f3a9c01" * 4
+    assert (gc["target"], gc["port"], gc["wake"], gc["kind"]) == ("gc", 9413, ["aa:bb:cc:dd:ee:01"], "steammachine")
+    assert saved["app_id"] == "a1" * 16  # the first one, for every later pairing
     shown = json.dumps(consoles.state()) + json.dumps(consoles.said)
     for secret in GC_SECRETS:
         assert secret not in shown
         assert not any(secret in " ".join(c["argv"]) for c in fake())
     assert [c["length"] for c in fake() if c["kind"] == "pair"] == [8]
+    # The next pairing, with any game computer, says who CryptoPad is: --app-id
+    assert paired(consoles, GAMING_PC)["ok"]
+    starts = [c for c in fake() if c["kind"] == "pair_start"]
+    assert [s["app_id"] for s in starts] == [None, "a1" * 16]
+    assert starts[1]["argv"][:5] == ["pair", "--host", "192.0.2.31", "--port", "9500"]
+    assert "--port" not in starts[0]["argv"]  # 9413, its usual port
 
 
-def test_a_wrong_pin_and_a_cancelled_pairing(consoles):
+def test_a_wrong_pin_asks_again_with_the_same_pin_up(consoles, fake):
     consoles.discover()
-    result = paired(consoles, STEAM, pin="11112222")
-    assert not result["ok"] and "not the one on its screen" in result["text"]
-    assert not {r["key"]: r for r in consoles.state()["consoles"]}[STEAM]["linked"]
     assert consoles.pair(STEAM)["ok"]
     assert wait_for(lambda: consoles.state()["pairing"]["stage"] == "pin")
+    assert consoles.pair_pin("11112222")["ok"]
+    assert wait_for(lambda: (consoles.state()["pairing"] or {}).get("wrong") and consoles.state()["pairing"]["stage"] == "pin")
+    assert consoles.pair_pin("87654321")["ok"]
+    assert wait_for(lambda: consoles.state()["pairing"] is None)
+    assert consoles.state()["pairResult"]["ok"]
+    assert len([c for c in fake() if c["kind"] == "pair_start"]) == 2
+
+
+def test_too_many_tries_an_old_pin_and_a_cancel(consoles):
+    consoles.discover()
+    assert consoles.pair(STEAM)["ok"]
+    for _ in range(3):
+        assert wait_for(lambda: (consoles.state()["pairing"] or {}).get("stage") == "pin")
+        consoles.pair_pin("11112222")
+        assert wait_for(lambda: (consoles.state()["pairing"] or {}).get("stage") != "checking")
+    assert wait_for(lambda: consoles.state()["pairing"] is None)
+    assert "wrong too often" in consoles.state()["pairResult"]["text"]
+    assert "run out" in paired(consoles, DESK, pin="00000000")["text"]
+    assert consoles.pair(DESK)["ok"]
+    assert wait_for(lambda: (consoles.state()["pairing"] or {}).get("stage") == "pin")
+    assert consoles.state()["pairing"]["onScreen"] is False  # no screen there: the PIN comes from a terminal
     consoles.pair_cancel()
     assert wait_for(lambda: consoles.state()["pairing"] is None)
     assert consoles.state()["pairResult"] == {"ok": False, "text": "Not paired."}
@@ -431,23 +460,58 @@ def test_playing_on_a_game_computer(consoles, fake):
     assert consoles.play(STEAM, dualsense=True)["ok"]
     assert wait_for(lambda: consoles.status == "playing"), consoles.text
     assert consoles.state()["playingName"] == "Steam-Machine"
+    assert consoles.state()["game"] == "Celeste" and consoles.state()["pads"] == {"count": 1, "problem": ""}
     consoles.feed({"connected": True, "buttons": 1, "l2": 0, "r2": 0, "lx": 0, "ly": 0, "rx": 0, "ry": 0})
     assert wait_for(lambda: (90, 30, True) in consoles.rumbles)
     play = [c for c in fake() if c["kind"] == "play"][-1]
-    assert (play["dualsense"], play["port"], play["retry"]) == (False, 9310, 20)  # an Xbox 360 pad there
+    assert (play["dualsense"], play["port"], play["retry"]) == (False, None, 20)  # an Xbox 360 pad there; port 9413
     assert play["argv"][:5] == ["play", "--host", "192.0.2.30", "--target", "gc"]
+    assert consoles.standby() == {"ok": False, "text": "A game computer has no rest mode."}
     consoles.stop()
     assert wait_for(lambda: consoles.status == "idle")
     assert consoles.text == "Stopped playing on Steam-Machine."
 
 
-def test_a_busy_game_computer(consoles):
+def test_somebody_has_to_choose_and_no_controller_plugs_in(consoles):
+    consoles.discover()
+    assert consoles.pair(DESK)["ok"]
+    assert wait_for(lambda: (consoles.state()["pairing"] or {}).get("stage") == "pin")
+    consoles.pair_pin("87654321")
+    assert wait_for(lambda: consoles.state()["pairing"] is None and consoles.state()["pairResult"]["ok"])
+    consoles.play(DESK)
+    assert wait_for(lambda: consoles.status == "playing")
+    assert any("has to choose on its screen" in text for _, text in consoles.said)
+    assert consoles.state()["pads"] == {"count": 0, "problem": "Linux without access to uinput"}
+    assert "could not plug in a controller: Linux without access to uinput" in consoles.text
+
+
+def test_a_busy_game_computer_is_taken_over_or_left(consoles, fake):
     consoles.discover()
     assert paired(consoles, GAMING_PC)["ok"]
+    assert consoles.take_over()["ok"] is False
     consoles.play(GAMING_PC)
-    assert wait_for(lambda: consoles.status == "idle" and consoles.session is None)
-    assert consoles.state()["ended"] == "GAMING-PC: GAMING-PC is busy with a ControlTogether session."
-    assert any("GAMING-PC is busy" in text for _, text in consoles.said)
+    assert wait_for(lambda: consoles.state()["busyWith"] == "Alex on MacBook")
+    assert consoles.status == "connecting"
+    assert consoles.take_over()["ok"]
+    assert wait_for(lambda: consoles.status == "playing")
+    assert [c["kind"] for c in fake()].count("take_over") == 1
+    consoles.stop()
+    assert wait_for(lambda: consoles.status == "idle")
+    consoles.play(GAMING_PC)
+    assert wait_for(lambda: consoles.state()["busyWith"])
+    consoles.stop()  # leave it to the other app
+    assert wait_for(lambda: consoles.status == "idle")
+    assert consoles.state()["ended"] == "" and consoles.state()["busyWith"] == ""
+
+
+def test_the_game_computer_ends_it(consoles):
+    consoles.discover()
+    assert paired(consoles, STEAM)["ok"]
+    consoles.play(STEAM)
+    assert wait_for(lambda: consoles.status == "playing")
+    consoles.feed({"connected": True, "buttons": (1 << 15) | (1 << 13)})
+    assert wait_for(lambda: consoles.status == "idle")
+    assert consoles.state()["ended"] == "Steam-Machine: The game computer went to sleep."
 
 
 def test_a_game_computer_not_seen_is_woken_first(consoles, fake, tmp_path):
@@ -460,18 +524,20 @@ def test_a_game_computer_not_seen_is_woken_first(consoles, fake, tmp_path):
         assert wait_for(lambda: later.status == "playing"), later.text
         wake = next(c for c in fake() if c["argv"][0] == "wake")
         assert wake["argv"] == ["wake", "--target", "gc", "--host", "192.0.2.30", "--mac", "aa:bb:cc:dd:ee:01"]
-        assert [c["retry"] for c in fake() if c["kind"] == "play"][-1] == 45
+        assert [c["retry"] for c in fake() if c["kind"] == "play"][-1] == 90
     finally:
         later.stop()
     assert later.wake(STEAM)["ok"]
     assert later.forget(STEAM)["text"] == "Forgotten on this computer. Pair it again to play on it."
+    assert json.loads((tmp_path / "data" / "consoles.json").read_text())["app_id"] == "a1" * 16  # kept for pairing again
 
 
 def test_wake_addresses_and_ids_are_cleaned():
     assert console.clean_macs(["AA-BB-CC-DD-EE-FF", "aabbccddeeff", "nope", "aa:bb:cc:dd:ee", 5]) == ["aa:bb:cc:dd:ee:ff"]
     assert console.clean_macs("aa:bb:cc:dd:ee:ff") == []
-    assert console.gc_key("7f3a-9c01") == "gc-7f3a9c01" and console.gc_key("") == "" and console.gc_key("../") == ""
-    assert (console.clean_port("9310"), console.clean_port(0), console.clean_port(70000), console.clean_port("x")) == (9310, 0, 0, 0)
+    assert console.gc_key("00112233445566778899AABBCCDDEEFF") == "gc-00112233445566778899aabbccddeeff"
+    assert console.gc_key("7f3a9c01") == "" and console.gc_key("") == "" and console.gc_key("../" * 11) == ""
+    assert (console.clean_port("9413"), console.clean_port(0), console.clean_port(70000), console.clean_port("x")) == (9413, 0, 0, 0)
 
 
 def test_the_pairing_api(fake, tmp_path, monkeypatch):
@@ -489,14 +555,20 @@ def test_the_pairing_api(fake, tmp_path, monkeypatch):
     client = create_app(core).test_client()
     local = {"REMOTE_ADDR": "127.0.0.1"}
     post = lambda path, body: client.post(path, json=body, environ_base=local, headers={"X-CryptoPad": core.token})  # noqa: E731
-    for path in ("/api/console/pair", "/api/console/pair-pin", "/api/console/pair-cancel"):
+    for path in ("/api/console/pair", "/api/console/pair-pin", "/api/console/pair-cancel", "/api/console/take-over"):
         assert client.post(path, json={}, environ_base=local).status_code == 403
         assert client.post(path, json={}, environ_base={"REMOTE_ADDR": "192.168.1.50"},
                            headers={"X-CryptoPad": core.token}).status_code == 403
     post("/api/console/find", {})
-    assert post("/api/console/pair", {"key": STEAM}).json["ok"]
+    assert post("/api/console/pair", {"key": GAMING_PC}).json["ok"]
     assert wait_for(lambda: (client.get("/api/state", environ_base=local).json["console"]["pairing"] or {}).get("stage") == "pin")
     assert post("/api/console/pair-pin", {"pin": "87654321"}).json["ok"]
     assert wait_for(lambda: client.get("/api/state", environ_base=local).json["console"]["pairResult"])
     state = client.get("/api/state", environ_base=local).json["console"]
     assert state["pairResult"]["ok"] and "5e5e5e5e" not in json.dumps(state)
+    assert post("/api/console/play", {"key": GAMING_PC}).json["ok"]
+    assert wait_for(lambda: client.get("/api/state", environ_base=local).json["console"]["busyWith"])
+    assert post("/api/console/take-over", {}).json["ok"]
+    assert wait_for(lambda: c.status == "playing")
+    assert post("/api/console/stop", {}).json["ok"]
+    assert wait_for(lambda: c.status == "idle")

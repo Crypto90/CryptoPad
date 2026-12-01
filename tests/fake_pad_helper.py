@@ -10,9 +10,10 @@ consoles woken); ``FAKE_PAD_PROTOCOL`` changes what --version says.
 What it does on purpose, to try CryptoPad's side:
 - PS5-Living-Room (ready), PS4-Bedroom (standby until woken), PS5-Office (state unknown, asks for
   the login passcode 1234). PIN 12345678.
-- ControlTogether game computers (the planned interface): Steam-Machine (ready), GAMING-PC (busy:
-  pairs, but play ends with "busy") and Studio-Mac (only the app open: refuses pairing). The PIN its
-  screen "shows" is 87654321; wake --target gc wants its --mac addresses.
+- ControlTogether game computers: Steam-Machine (ready, playing Celeste, wakes over the network),
+  GAMING-PC (port 9500, busy with "Alex on MacBook" until taken over), Studio-Mac (only the app
+  open) and Desk-PC (no screen for the PIN, somebody has to choose what to share, no controller
+  plugged in). The PIN is 87654321; 00000000 has run out; three wrong tries are too many.
 - While playing: Cross gives rumble, Circle haptics (with --dualsense), Triangle the light bar,
   Options the console's vibration setting "weak"; PS with Create ends the session as the console
   would (quit and error console_disconnected, exit 1).
@@ -23,6 +24,7 @@ import base64
 import binascii
 import json
 import os
+import re
 import sys
 import time
 
@@ -34,12 +36,14 @@ CONSOLES = [
 ]
 PIN = "12345678"
 GAME_COMPUTERS = [
-    {"host": "192.0.2.30", "port": 9310, "name": "Steam-Machine", "kind": "steammachine", "system": "steamos",
-     "id": "7f3a9c01", "version": "0.9.9", "state": "ready", "wake": ["AA:BB:CC:DD:EE:01"]},
-    {"host": "192.0.2.31", "port": 9310, "name": "GAMING-PC", "kind": "pc", "system": "windows", "id": "55aa1002",
-     "version": "0.9.9", "state": "busy", "busy_with": "a ControlTogether session", "wake": ["aa:bb:cc:dd:ee:02"]},
-    {"host": "192.0.2.32", "port": 9310, "name": "Studio-Mac", "kind": "mac", "system": "macos", "id": "0c0ffe03",
-     "version": "0.9.9", "state": "app_only"},
+    {"host": "192.0.2.30", "port": 9413, "name": "Steam-Machine", "kind": "steammachine", "system": "linux",
+     "id": "7f3a9c01" * 4, "version": "0.9.9", "state": "ready", "game": "Celeste", "wake": ["aa:bb:cc:dd:ee:01"]},
+    {"host": "192.0.2.31", "port": 9500, "name": "GAMING-PC", "kind": "tower", "system": "windows", "id": "55aa1002" * 4,
+     "version": "0.9.9", "state": "busy", "busy_with": "Alex on MacBook", "wake": []},
+    {"host": "192.0.2.32", "port": 9413, "name": "Studio-Mac", "kind": "macstudio", "system": "macos", "id": "0c0ffe03" * 4,
+     "version": "0.9.9", "state": "app_only", "wake": []},
+    {"host": "192.0.2.33", "port": 9413, "name": "Desk-PC", "kind": "minipc", "system": "linux", "id": "d35c0004" * 4,
+     "version": "0.9.9", "state": "ready", "wake": [], "choice": True, "no_pads": "Linux without access to uinput"},
 ]
 GC_PIN = "87654321"
 GC_KEYS = {"app_id": "a1" * 16, "pair_key": "5e" * 32}
@@ -170,48 +174,77 @@ def play(a, c):
     return 0
 
 
+def tries(g, add=0):
+    path = os.path.join(FOLDER, "pin-tries-" + g["host"])
+    n = int(open(path).read()) if os.path.exists(path) else 0
+    if add:
+        n += add
+        with open(path, "w") as f:
+            f.write(str(n))
+    return n
+
+
 def game_computer(a):
-    """pair, and wake and play with --target gc."""
+    """pair, and wake and play with --target gc, as docs/pad-helper.md says (protocol 1)."""
     if not a.host:
         fail("bad_arguments", "--host is needed.", 2)
-    g = next((g for g in GAME_COMPUTERS if g["host"] == a.host), None)
-    if not g:
-        fail("unreachable", f"No game computer answers at {a.host}.")
-    if a.command == "pair":
-        if g["state"] == "app_only":
-            fail("refused", "Only the ControlTogether app is open there; its service is not running.")
-        out({"event": "pin_shown"})
-        line = sys.stdin.readline()
-        if not line:
-            fail("cancelled", "No PIN came.")
-        try:
-            pin = str(json.loads(line).get("pin"))
-        except (ValueError, AttributeError):
-            fail("bad_input", "The PIN line is not JSON.", 2)
-        note("pair", length=len(pin))
-        if pin != GC_PIN:
-            fail("wrong_pin", "The PIN is not the one on the screen.")
-        out({"event": "paired", "id": g["id"], "name": g["name"], **GC_KEYS})
-        return 0
+    g = next((g for g in GAME_COMPUTERS if g["host"] == a.host and (a.port or 9413) == g["port"]), None)
     if a.command == "wake":
-        if not a.mac or any(m.lower() not in [w.lower() for w in g.get("wake", [])] for m in a.mac):
-            fail("bad_arguments", "--mac is not this computer's.", 2)
-        open(os.path.join(FOLDER, "awake-" + g["host"]), "w").close()
-        out({"event": "woken"})
+        if not a.mac:
+            fail("bad_arguments", "--mac is needed.", 2)
+        note("wake_gc", macs=a.mac)
+        if g:
+            open(os.path.join(FOLDER, "awake-" + g["host"]), "w").close()
+        out({"event": "woken", "packets": 3 * len(a.mac)})
+        return 0
+    if not g:
+        fail("no_answer", "No game computer answers at that address.")
+    if a.command == "pair":
+        if a.app_id is not None and not re.fullmatch(r"[0-9a-f]{32}", a.app_id):
+            fail("bad_arguments", '"--app-id" has to be 32 hex digits.', 2)
+        note("pair_start", app_id=a.app_id)
+        if g["state"] == "app_only":
+            fail("app_only", "Only the ControlTogether app is open there.")
+        if tries(g) >= 3:
+            fail("too_many_tries", "The PIN was typed wrong too often.")
+        out({"event": "pin_shown", "name": g["name"], "on_screen": g["kind"] != "minipc", "seconds": 300})
+        line = sys.stdin.readline()
+        try:
+            msg = json.loads(line) if line else {"cmd": "stop"}
+        except ValueError:
+            fail("bad_input", "The line is not JSON.", 2)
+        if msg.get("cmd") == "stop":
+            fail("cancelled", "Stopped instead of a PIN.")
+        pin = re.sub(r"\s", "", str(msg.get("pin")))
+        note("pair", length=len(pin))
+        if not re.fullmatch(r"\d{8}", pin):
+            fail("bad_input", "The PIN has to be 8 digits.", 2)
+        if pin == "00000000":
+            fail("pin_expired", "No PIN is up any more.")
+        if pin != GC_PIN:
+            tries(g, 1)
+            fail("wrong_pin", "Not the PIN it shows.")
+        out({"event": "paired", "host": g["host"], "port": g["port"], "id": g["id"], "name": g["name"], "kind": g["kind"],
+             "app_id": a.app_id or GC_KEYS["app_id"], "pair_key": GC_KEYS["pair_key"]})
         return 0
     if a.command == "play":
-        keys = secret("id", "app_id", "pair_key")
-        if keys["id"] != g["id"] or keys["app_id"] != GC_KEYS["app_id"] or keys["pair_key"] != GC_KEYS["pair_key"]:
-            out({"event": "quit", "reason": "refused", "text": "The game computer does not know this pairing: pair again."})
-            fail("refused", "The game computer does not know this pairing: pair again.")
-        note("play", dualsense=a.dualsense, retry=a.retry_seconds, port=a.port)
         out({"event": "connecting"})
+        keys = secret("app_id", "pair_key")
+        if keys.get("id") not in (None, g["id"]) or keys["pair_key"] != GC_KEYS["pair_key"]:
+            out({"event": "quit", "reason": "not_paired", "text": "It does not know this computer: pair again."})
+            fail("not_paired", "It does not know this computer: pair again.")
+        note("play", dualsense=a.dualsense, retry=a.retry_seconds, port=a.port, target="gc")
+        out({"event": "waiting", "for": "choice" if g.get("choice") else "picture"})
         if g["state"] == "busy":
             out({"event": "busy", "busy_with": g["busy_with"]})
-            text = f"{g['name']} is busy with {g['busy_with']}."
-            out({"event": "quit", "reason": "busy", "text": text})
-            fail("busy", text)
-        out({"event": "connected"})
+            line = sys.stdin.readline()
+            msg = json.loads(line) if line.strip() else {"cmd": "stop"}
+            if msg.get("cmd") != "take_over":
+                out({"event": "quit", "reason": "stopped", "text": "The session was stopped."})
+                return 0
+            note("take_over")
+        pads = {"pads": 0, "pads_problem": g["no_pads"]} if g.get("no_pads") else {"pads": 1}
+        out({"event": "connected", "name": g["name"], "kind": g["kind"], **pads, **({"game": g["game"]} if g.get("game") else {})})
         for line in sys.stdin:
             try:
                 msg = json.loads(line)
@@ -220,9 +253,15 @@ def game_computer(a):
             if msg.get("cmd") == "stop":
                 out({"event": "quit", "reason": "stopped", "text": "The session was stopped."})
                 return 0
+            if msg.get("cmd") == "standby" or "login_pin" in msg:
+                out({"event": "warning", "code": "unsupported", "message": "Nothing for a game computer."})
+                continue
             note("state", state=msg)
             if msg.get("buttons", 0) & 1:
                 out({"event": "rumble", "left": 90, "right": 30})
+            if msg.get("buttons", 0) & (1 << 15) and msg.get("buttons", 0) & (1 << 13):
+                out({"event": "quit", "reason": "gc_stopped", "text": "The game computer went to sleep."})
+                return 0
         out({"event": "quit", "reason": "stopped", "text": "The session was stopped."})
         return 0
     fail("bad_arguments", f"{a.command} is not for a game computer.", 2)
@@ -237,6 +276,7 @@ def main():
     ap.add_argument("command", choices=["discover", "register", "wake", "play", "pair"])
     ap.add_argument("--host")
     ap.add_argument("--port", type=int)
+    ap.add_argument("--app-id")
     ap.add_argument("--mac", action="append", default=[])
     ap.add_argument("--target", choices=["ps5", "ps4", "gc"])
     ap.add_argument("--timeout-ms", type=int, default=2000)
@@ -257,7 +297,7 @@ def main():
         for g in GAME_COMPUTERS:
             if a.host and g["host"] != a.host:
                 continue
-            out({"event": "game_computer", **{k: v for k, v in g.items()}})
+            out({"event": "game_computer", **{k: v for k, v in g.items() if k not in ("choice", "no_pads")}})
         out({"event": "done"})
         return 0
     if a.command == "pair" or a.target == "gc":

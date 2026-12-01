@@ -394,6 +394,11 @@ def create_app(core: Core) -> Flask:
     def console_passcode():
         return jsonify(consoles().login_pin(text(body().get("pin"))))
 
+    @app.post("/api/console/take-over")
+    @local_only
+    def console_take_over():
+        return jsonify(consoles().take_over())
+
     @app.post("/api/console/rest")
     @local_only
     def console_rest():

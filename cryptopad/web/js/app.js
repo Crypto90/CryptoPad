@@ -448,9 +448,13 @@ const LINK_HOW = {
   ps5: 'On the PS5, open Settings › System › Remote Play › Link Device, and enter the 8 digits it shows here.',
   ps4: 'On the PS4, open Settings › Remote Play Connection Settings › Add Device, and enter the 8 digits it shows here.',
 };
-const GC_KINDS = { steammachine: 'Steam Machine', steamdeck: 'Steam Deck', pc: 'PC', mac: 'Mac', laptop: 'Laptop' };
-const GC_MARKS = { steammachine: 'STEAM', steamdeck: 'DECK', pc: 'PC', mac: 'MAC', laptop: 'PC' };
-const SYSTEMS = { steamos: 'SteamOS', linux: 'Linux', windows: 'Windows', macos: 'macOS', mac: 'macOS' };
+const GC_KINDS = { steamdeck: 'Steam Deck', steammachine: 'Steam Machine', tower: 'Tower PC', minipc: 'Mini PC',
+  laptop: 'Laptop', macmini: 'Mac mini', macbook: 'MacBook', imac: 'iMac', macstudio: 'Mac Studio', pc: 'PC' };
+const GC_MARKS = { steamdeck: 'DECK', steammachine: 'STEAM', tower: 'PC', minipc: 'MINI', laptop: 'PC', macmini: 'MAC',
+  macbook: 'MAC', imac: 'MAC', macstudio: 'MAC', pc: 'PC' };
+const SYSTEMS = { linux: 'Linux', windows: 'Windows', macos: 'macOS' };
+// A Steam Deck or Steam Machine says "linux": that is SteamOS
+const systemName = (c) => (c.system === 'linux' && /^steam/.test(c.kind) ? 'SteamOS' : SYSTEMS[c.system] || titled(c.system));
 const titled = (w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : '');
 let linking = null;        // the console whose PIN is asked
 let psnAgain = false;      // signing in with another account
@@ -462,14 +466,15 @@ function gcRow(c) {
   const idle = C.status === 'idle' && !C.busy;
   const here = C.playing === c.key && C.status !== 'idle';
   const kind = GC_KINDS[c.kind] || titled(c.kind) || 'Game computer';
-  const system = SYSTEMS[c.system] || titled(c.system);
-  const stateText = { ready: 'Ready', busy: c.busyWith ? `Busy with ${c.busyWith}` : 'Busy',
-    app_only: 'Only the ControlTogether app is open: start its game computer service there to pair',
-    unseen: 'Not seen just now' }[c.state] || c.state;
+  const system = systemName(c);
+  const stateText = { ready: c.game ? `Ready · ${c.game}` : 'Ready', busy: `Busy: ${c.busyWith || 'another app'} plays there`,
+    app_only: 'Only the ControlTogether app is open: set it up as a game computer there first',
+    unseen: 'Not seen just now' }[c.state] || 'Not ready to play: update CryptoPad, or try again later';
+  const playable = ['ready', 'busy', 'unseen'].includes(c.state);
   const actions = [];
   if (!c.linked) {
     actions.push(h('button', {
-      class: 'button small primary', type: 'button', text: 'Pair', disabled: !idle || c.state === 'unseen' || c.state === 'app_only',
+      class: 'button small primary', type: 'button', text: 'Pair', disabled: !idle || c.state === 'unseen' || !playable,
       title: 'Pair it once: it shows a PIN on its own screen', onclick: () => consoleAct('pair', { key: c.key }, `Asking ${c.name} to show a PIN…`),
     }));
   } else {
@@ -477,11 +482,12 @@ function gcRow(c) {
       actions.push(h('button', { class: 'button small', type: 'button', text: 'Wake', disabled: !idle,
         title: 'Wake it over the network (Wake-on-LAN)', onclick: () => consoleAct('wake', { key: c.key }, `Waking ${c.name}…`) }));
     }
-    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle,
-      title: 'Your controller plays on it', onclick: () => consoleAct('play', { key: c.key }) }));
+    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle || !playable,
+      title: c.state === 'busy' ? 'Another app plays there: you can take over' : 'Your controller plays on it',
+      onclick: () => consoleAct('play', { key: c.key }) }));
     if (!here) actions.push(h('button', { class: 'link-small as-link', type: 'button', text: 'Forget', onclick: () => forgetConsole(c) }));
   }
-  return h('div', { class: 'console-row' + (here ? ' here' : '') + (c.state === 'app_only' ? ' off-row' : '') },
+  return h('div', { class: 'console-row' + (here ? ' here' : '') + (playable ? '' : ' off-row') },
     h('span', { class: 'console-mark gc', text: GC_MARKS[c.kind] || 'PC' }),
     h('div', { class: 'console-info' },
       h('strong', { text: c.name }),
@@ -496,8 +502,13 @@ function renderPairing(C) {
   $('gc-pair-card').hidden = !p;
   if (p) {
     $('gc-pair-title').textContent = `Pair with ${p.name}`;
-    $('gc-pair-text').textContent = { asking: `Asking ${p.name} to show a PIN on its screen…`,
-      pin: `Enter the 8-digit PIN shown on ${p.name}'s screen.`, checking: 'Checking the PIN…' }[p.stage] || '';
+    const where = p.onScreen === false
+      ? `${p.name} has no screen to show it on: run controltogether-host pair in a terminal there, and enter the PIN it shows.`
+      : `Enter the 8-digit PIN shown on ${p.name}'s screen.`;
+    $('gc-pair-text').textContent = { asking: p.wrong ? 'That PIN was not right. Asking again…' : `Asking ${p.name} to show a PIN on its screen…`,
+      pin: (p.wrong ? 'That PIN was not right: the same one stays up for a few tries. ' : '') + where
+        + (p.seconds ? ` It works for ${Math.round(p.seconds / 60)} minutes.` : ''),
+      checking: 'Checking the PIN…' }[p.stage] || '';
     const asked = p.stage === 'pin';
     $('gc-pair-pin').disabled = !asked;
     $('gc-pair-send').disabled = !asked;
@@ -546,17 +557,30 @@ function renderConsoleNow(C) {
   const now = $('console-now');
   const gc = (C.consoles.find((c) => c.key === C.playing) || {}).target === 'gc';
   const name = C.playingName || (gc ? 'the game computer' : 'the console');
-  if (C.status !== 'idle') {
+  if (C.status !== 'idle' && C.busyWith) {
+    now.className = 'console-now ended';
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' }, h('h3', { text: `${name} is busy` }),
+        h('p', { text: `${C.busyWith} plays there. Take over, and their session ends; or leave it to them.` })),
+      h('div', { class: 'console-now-actions' },
+        h('button', { class: 'button primary', type: 'button', text: 'Take over', onclick: () => consoleAct('take-over') }),
+        h('button', { class: 'button', type: 'button', text: 'Leave it', onclick: () => consoleAct('stop') })));
+    now.hidden = false;
+  } else if (C.status !== 'idle') {
     const playing = C.status === 'playing';
-    now.className = 'console-now' + (playing ? ' live' : ' waiting');
+    const noPads = playing && C.pads && C.pads.count === 0;
+    const waiting = { choice: `Somebody at ${name} has to choose on its screen what to share (up to 3 minutes): walk over and choose.`,
+      mode_switch: `${name} switches between Game Mode and Desktop Mode.`, picture: `${name} starts.` }[C.waitingFor];
+    now.className = 'console-now' + (noPads ? ' ended' : playing ? ' live' : ' waiting');
     now.replaceChildren(
       h('div', { class: 'console-now-text' },
         h('h3', {}, playing ? h('span', { class: 'live-dot' }) : h('span', { class: 'spinner' }),
-          playing ? `Playing on ${name}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
-        h('p', { text: playing ? `Your controller plays on ${gc ? 'it' : 'the console'}, and OBS keeps showing it.`
+          playing ? `Playing on ${name}${C.game ? ' · ' + C.game : ''}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
+        h('p', { text: noPads ? `It runs, but ${name} could not plug in a controller: ${C.pads.problem || 'no game there sees one'}.`
+          : playing ? `Your controller plays on ${gc ? 'it' : 'the console'}, and OBS keeps showing it.`
           : C.pinWanted ? 'The console waits for your passcode, below.'
-          : C.status === 'waking' ? (gc ? 'A game computer takes a moment to start.' : 'A console in rest mode takes 10 to 30 seconds.')
-          : 'This takes a few seconds.' })),
+          : waiting || (C.status === 'waking' ? (gc ? 'A sleeping computer takes up to a minute and a half.' : 'A console in rest mode takes 10 to 30 seconds.')
+            : 'This takes a few seconds.') })),
       h('div', { class: 'console-now-actions' },
         playing && !gc ? h('button', { class: 'button', type: 'button', text: 'Rest mode', title: 'Put the console into rest mode, and stop',
           onclick: () => consoleAct('rest') }) : null,
@@ -621,7 +645,7 @@ function renderConsole() {
 
 async function consoleAct(action, body, waiting) {
   const out = $('console-result');
-  const quiet = ['stop', 'play', 'rest'].includes(action);  // their news shows in the card above
+  const quiet = ['stop', 'play', 'rest', 'take-over'].includes(action);  // their news shows in the card above
   if (!quiet) {
     out.textContent = waiting || 'One moment…';
     out.className = 'result';
