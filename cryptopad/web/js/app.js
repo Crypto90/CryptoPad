@@ -441,6 +441,138 @@ function bindForm(formId, path, fields, resultId, after) {
   });
 }
 
+// ------------------------------------------------------------------ playing on the console
+
+const TARGET_NAMES = { ps5: 'PS5', ps4: 'PS4' };
+const LINK_HOW = {
+  ps5: 'On the PS5, open Settings › System › Remote Play › Link Device, and enter the 8 digits it shows here.',
+  ps4: 'On the PS4, open Settings › Remote Play Connection Settings › Add Device, and enter the 8 digits it shows here.',
+};
+let linking = null;        // the console whose PIN is asked
+let psnAgain = false;      // signing in with another account
+let endedSeen = '';        // the end of playing you put away
+
+function consoleRow(c) {
+  const C = S.console;
+  const idle = C.status === 'idle' && !C.busy;
+  const here = C.playing === c.key && C.status !== 'idle';
+  const stateText = { ready: 'Ready', standby: 'In rest mode', unseen: 'Not seen just now' }[c.state] || c.state;
+  const actions = [];
+  if (!c.linked) {
+    actions.push(h('button', {
+      class: 'button small primary', type: 'button', text: 'Link', disabled: !C.account || !idle || c.state === 'unseen',
+      title: C.account ? 'Link it once: the console shows a PIN' : 'Link your PlayStation account first',
+      onclick: () => openLink(c),
+    }));
+  } else {
+    if (c.state === 'standby') {
+      actions.push(h('button', { class: 'button small', type: 'button', text: 'Wake', disabled: !idle,
+        title: 'Wake it from rest mode', onclick: () => consoleAct('wake', { key: c.key }, `Waking ${c.name}…`) }));
+    }
+    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle,
+      title: c.state === 'standby' ? 'Wake it and play' : 'Your controller plays on it', onclick: () => consoleAct('play', { key: c.key }) }));
+    if (!here) actions.push(h('button', { class: 'link-small as-link', type: 'button', text: 'Forget', onclick: () => forgetConsole(c) }));
+  }
+  return h('div', { class: 'console-row' + (here ? ' here' : '') },
+    h('span', { class: 'console-mark ' + c.target, text: TARGET_NAMES[c.target] || 'PS' }),
+    h('div', { class: 'console-info' },
+      h('strong', { text: c.name }),
+      h('span', {}, h('span', { class: 'console-state ' + c.state, text: stateText }),
+        c.host ? ' · ' + c.host : '', c.linked ? ' · linked' : '')),
+    h('div', { class: 'console-actions' }, actions));
+}
+
+function renderConsoleNow(C) {
+  const now = $('console-now');
+  const name = C.playingName || 'the console';
+  if (C.status !== 'idle') {
+    const playing = C.status === 'playing';
+    now.className = 'console-now' + (playing ? ' live' : ' waiting');
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' },
+        h('h3', {}, playing ? h('span', { class: 'live-dot' }) : h('span', { class: 'spinner' }),
+          playing ? `Playing on ${name}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
+        h('p', { text: playing ? 'Your controller plays on the console, and OBS keeps showing it.'
+          : C.status === 'waking' ? 'A console in rest mode takes up to half a minute.' : 'This takes a few seconds.' })),
+      h('button', { class: 'button' + (playing ? ' danger' : ''), type: 'button', text: playing ? 'Stop playing' : 'Cancel',
+        onclick: () => consoleAct('stop') }));
+    now.hidden = false;
+  } else if (C.ended && C.ended !== endedSeen) {
+    now.className = 'console-now ended';
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' }, h('h3', { text: 'Not playing' }), h('p', { text: C.ended })),
+      h('button', { class: 'button', type: 'button', text: 'OK', onclick: () => { endedSeen = C.ended; renderConsole(); } }));
+    now.hidden = false;
+  } else now.hidden = true;
+}
+
+function renderConsole() {
+  const C = S.console;
+  $('console-badge').hidden = !C || C.status !== 'playing';
+  if (!C) return;
+  $('console-missing').hidden = C.helper;
+  $('psn-card').classList.toggle('off', !C.helper);
+  $('consoles-card').classList.toggle('off', !C.helper);
+  renderConsoleNow(C);
+  // The account
+  $('psn-login').href = C.loginUrl;
+  $('psn-done').hidden = !C.account || psnAgain;
+  $('psn-steps').hidden = C.account && !psnAgain;
+  $('psn-text').textContent = C.account && !psnAgain
+    ? 'Linked: consoles can be linked to it. Kept on this computer only.'
+    : 'Needed once, to link a console. Sign in on PlayStation\'s page, then paste the address the page ends on.';
+  // The consoles
+  const idle = C.status === 'idle' && !C.busy;
+  $('console-find').disabled = !C.helper || !idle;
+  $('console-find').textContent = C.busy.startsWith('looking') ? 'Looking…' : 'Find consoles';
+  const rows = C.consoles.map(consoleRow);
+  $('console-list').replaceChildren(...(rows.length ? rows
+    : [h('p', { class: 'fine', text: 'No consoles yet. Turn the console on, or put it in rest mode, then find it here.' })]));
+  // Linking
+  if (linking && !C.consoles.some((c) => c.key === linking.key && !c.linked)) linking = null;
+  $('console-link-card').hidden = !linking;
+  if (linking) {
+    $('console-link-title').textContent = `Link ${linking.name}`;
+    $('console-link-text').textContent = LINK_HOW[linking.target] || LINK_HOW.ps5;
+  }
+  const about = $('console-about');
+  about.replaceChildren('Remote Play comes from controltogether-pad, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. ',
+    h('a', { href: C.source, target: '_blank', rel: 'noopener', text: 'Its source' }), '.');
+}
+
+async function consoleAct(action, body, waiting) {
+  const out = $('console-result');
+  if (action !== 'stop' && action !== 'play') {
+    out.textContent = waiting || 'One moment…';
+    out.className = 'result';
+  }
+  const r = await api('/api/console/' + action, body);
+  if (action === 'play' || action === 'stop') {
+    if (r.text && !r.ok) toast(r.text);
+    return r;
+  }
+  out.textContent = r.text || (r.ok ? 'Done.' : 'That did not work.');
+  out.className = 'result ' + (r.ok ? 'good' : 'bad');
+  return r;
+}
+
+function openLink(c) {
+  linking = { key: c.key, name: c.name, target: c.target };
+  $('console-pin').value = '';
+  $('console-link-result').textContent = '';
+  renderConsole();
+  $('console-link-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  $('console-pin').focus();
+}
+
+async function forgetConsole(c) {
+  const yes = await confirmBox({
+    kicker: 'Play on the console', title: `Forget ${c.name}?`, danger: true, yes: 'Forget it',
+    text: 'Its keys leave this computer. To play on it again, link it again with a new PIN from the console.',
+  });
+  if (yes) consoleAct('forget', { key: c.key });
+}
+
 // ------------------------------------------------------------------ OBS
 
 function renderObs() {
@@ -555,6 +687,7 @@ async function load() {
   renderSkins();
   renderPurchases();
   renderObs();
+  renderConsole();
   renderTrying();
   renderUpdate();
   await drawStage();
@@ -602,6 +735,42 @@ function wire() {
     const r = await api('/api/release');
     $('release-result').textContent = r.text;
     $('release-result').className = 'result ' + (r.ok ? 'good' : 'bad');
+  });
+  bindForm('psn-form', '/api/console/account', { pasted: 'psn-paste' }, 'psn-result', (r) => {
+    if (r.ok) {
+      $('psn-paste').value = '';
+      psnAgain = false;
+    }
+  });
+  $('psn-again').addEventListener('click', () => {
+    psnAgain = true;
+    renderConsole();
+    $('psn-paste').focus();
+  });
+  $('console-find').addEventListener('click', () => consoleAct('find', {}, 'Looking for consoles on this network…'));
+  $('console-address-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    consoleAct('find', { host: $('console-address').value }, 'Asking ' + $('console-address').value + '…');
+  });
+  $('console-pin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!linking) return;
+    const out = $('console-link-result');
+    out.textContent = 'Linking… keep the PIN on the console\'s screen.';
+    out.className = 'result';
+    const r = await api('/api/console/link', { key: linking.key, pin: $('console-pin').value });
+    out.textContent = r.text;
+    out.className = 'result ' + (r.ok ? 'good' : 'bad');
+    if (r.ok) {
+      linking = null;
+      $('console-pin').value = '';
+      toast(r.text);
+      renderConsole();
+    }
+  });
+  $('console-link-cancel').addEventListener('click', () => {
+    linking = null;
+    renderConsole();
   });
   $('update-check').addEventListener('click', () => api('/api/update/check'));
   $('update-auto').addEventListener('change', (e) => api('/api/update/auto', { on: e.target.checked }));

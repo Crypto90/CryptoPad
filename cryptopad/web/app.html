@@ -74,6 +74,7 @@
         <button type="button" role="tab" data-tab="colours">Free colours</button>
         <button type="button" role="tab" data-tab="skins">Skins <span class="tab-badge" id="skins-badge" hidden></span></button>
         <button type="button" role="tab" data-tab="purchases">Supporter &amp; purchases</button>
+        <button type="button" role="tab" data-tab="console">Console <span class="tab-badge live" id="console-badge" hidden>Live</span></button>
         <button type="button" role="tab" data-tab="obs">Setup</button>
       </nav>
 
@@ -149,6 +150,68 @@
           <div class="row"><button type="button" class="button danger" id="release">Remove this computer</button></div>
           <p class="result" id="release-result" role="status"></p>
         </div>
+      </div>
+
+      <div class="panel" data-panel="console" role="tabpanel" hidden>
+        <div class="section-head">
+          <h2>Play on the console</h2>
+          <p>The controller on this computer plays on your PS5 or PS4 over Remote Play: only the controller, no picture. CryptoPad keeps showing it in OBS.</p>
+        </div>
+
+        <div class="card console-missing" id="console-missing" hidden>
+          <h3>Remote Play is not in this CryptoPad</h3>
+          <p>This build came without controltogether-pad, the program that talks to the console. The next release brings it.</p>
+        </div>
+
+        <div class="console-now" id="console-now" hidden></div>
+
+        <div class="card form-card" id="psn-card">
+          <h3>Your PlayStation account</h3>
+          <p id="psn-text">Needed once, to link a console. Sign in on PlayStation's page, then paste the address the page ends on.</p>
+          <div class="psn-done" id="psn-done" hidden>
+            <span class="pill good">Linked</span>
+            <button type="button" class="link-small as-link" id="psn-again">Sign in with another account</button>
+          </div>
+          <div id="psn-steps">
+            <ol class="steps compact">
+              <li><a class="button" id="psn-login" href="#" target="_blank" rel="noopener">Sign in on PlayStation</a></li>
+              <li>After signing in, your browser shows a nearly empty page. Copy its whole address and paste it here:</li>
+            </ol>
+            <form id="psn-form" class="row">
+              <input id="psn-paste" autocomplete="off" spellcheck="false" placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…" aria-label="Address after signing in">
+              <button type="submit" class="button primary">Link account</button>
+            </form>
+            <p class="fine">Your password goes to PlayStation only. CryptoPad keeps your account's number, nothing else. Have ControlTogether? Its account ID works here too.</p>
+          </div>
+          <p class="result" id="psn-result" role="status"></p>
+        </div>
+
+        <div class="card form-card" id="consoles-card">
+          <h3>Your consoles</h3>
+          <p>Remote Play must be on: on the PS5 under Settings › System › Remote Play, on the PS4 under Settings › Remote Play Connection Settings.</p>
+          <div class="row">
+            <button type="button" class="button primary" id="console-find">Find consoles</button>
+            <form id="console-address-form" class="row grow">
+              <input id="console-address" autocomplete="off" spellcheck="false" placeholder="Or its IP address, such as 192.168.1.20" aria-label="The console's IP address">
+              <button type="submit" class="button">Look there</button>
+            </form>
+          </div>
+          <p class="result" id="console-result" role="status"></p>
+          <div class="console-list" id="console-list"></div>
+        </div>
+
+        <div class="card form-card console-link" id="console-link-card" hidden>
+          <h3 id="console-link-title">Link this console</h3>
+          <p id="console-link-text"></p>
+          <form id="console-pin-form" class="row">
+            <input id="console-pin" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 digits" aria-label="PIN the console shows">
+            <button type="submit" class="button primary">Link</button>
+            <button type="button" class="button" id="console-link-cancel">Not now</button>
+          </form>
+          <p class="result" id="console-link-result" role="status"></p>
+        </div>
+
+        <p class="fine about-helper" id="console-about"></p>
       </div>
 
       <div class="panel" data-panel="obs" role="tabpanel" hidden>

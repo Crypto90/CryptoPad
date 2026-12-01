@@ -13,7 +13,7 @@
 [![MIT](https://img.shields.io/badge/Licence-MIT-10b981?style=for-the-badge)](./LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/crypto90)
 
-[Download](#download) · [Skins](#controller-skins) · [OBS setup](#add-it-to-obs) · [Updates](#updates) · [Privacy](#what-goes-where) · [Build](#build-it-yourself)
+[Download](#download) · [Skins](#controller-skins) · [OBS setup](#add-it-to-obs) · [Console](#play-on-the-console) · [Updates](#updates) · [Privacy](#what-goes-where) · [Build](#build-it-yourself)
 
 <img src="./docs/screenshots/skins.png" alt="CryptoPad: a skin tried on, the skins from ControlTogether's looks, the next Monday's skin teased" width="860">
 
@@ -37,6 +37,8 @@ be on the same one or on a second streaming computer.
 - **One purchase, both apps.** A Ko-fi code or a supporter key works in CryptoPad and ControlTogether
   alike. Nobody buys twice.
 - **Try a skin on** before you buy it: it shows on CryptoPad's stage, OBS keeps your own look.
+- **Play on the console.** Your controller on this computer plays on your PS5 or PS4 over Remote
+  Play, controller only, and CryptoPad keeps drawing it in OBS.
 - **Demo mode**: the controller plays by itself while you place it in your scene.
 - **One-click updates** on Windows, macOS and Linux.
 - A clean, transparent overlay page: one browser source, sized as you like, a different controller
@@ -146,6 +148,30 @@ code: its key then comes, and renews, by itself.
 
 CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
+## Play on the console
+
+Plug your controller into the computer, and play on your PS5 or PS4 with it over Remote Play, while
+CryptoPad draws every press in OBS. Only the controller goes to the console. No picture comes back,
+so you watch the TV or your capture card as always. Handy when the controller has to stay on the
+computer, for an overlay of a console game.
+
+1. **Your PlayStation account**, once: under **Console**, click **Sign in on PlayStation**, sign in
+   on PlayStation's own page, and paste the address your browser ends on. CryptoPad keeps your
+   account's number only, never your password. ControlTogether's account ID works too.
+2. **Link the console**, once: **Find consoles**, then **Link**. Enter the 8 digits the console shows
+   under *Settings › System › Remote Play › Link Device* (PS5) or *Settings › Remote Play Connection
+   Settings › Add Device* (PS4).
+3. **Play**: a console in rest mode is woken first. **Stop playing** gives the controller back.
+
+Any controller CryptoPad reads works, an Xbox one too: A is Cross, B Circle, X Square, Y Triangle,
+View Share, Menu Options, the Xbox button PS. The console's rumble comes back to your controller.
+The console's keys stay in `consoles.json` in CryptoPad's data folder, readable by you only.
+
+Remote Play itself comes from **controltogether-pad**, a separate program from
+[ControlTogether](https://github.com/Crypto90/ControlTogether) (AGPL-3.0), built on chiaki-ng.
+CryptoPad's builds carry it, and CryptoPad starts it and talks to it over its input and output; see
+[the licence](#licence).
+
 ## Updates
 
 CryptoPad looks for a new version on GitHub when it starts and every six hours (you can turn that off
@@ -161,6 +187,11 @@ reconnects by itself. Run from the source code, CryptoPad only tells you about i
   itself. No name and no e-mail address (except when you ask for a lost code or to move one); the
   server keeps no IP addresses and no log.
 - **To GitHub**: the question for CryptoPad's newest release, and its download when you update.
+- **To PlayStation** (`auth.api.sonyentertainmentnetwork.com`), only when you link your account: the
+  code from the address you paste, to learn your account's number. Your password goes to
+  PlayStation's own page in your browser, never through CryptoPad.
+- **To your console**, only while you use **Console**: finding it on your network, linking, waking and
+  your controller's input while you play.
 - **Nowhere**: your supporter key (checked on your computer), your controller's input (only to the
   overlay on your own computer or network).
 
@@ -188,6 +219,11 @@ CryptoPad against ControlTogether's looks server with throwaway keys; they need 
 **Apps:** `build_exe.bat` on Windows, `./build.sh` on macOS and Linux (PyInstaller, `CryptoPad.spec`).
 GitHub Actions builds all three on every push and publishes them on every tag.
 
+**Remote Play:** `python scripts/fetch_helper.py` puts controltogether-pad into `cryptopad/helper/`
+(the build scripts do it). To try **Console** without a console,
+`CRYPTOPAD_PAD_HELPER=tests/fake_pad_helper.py python CryptoPad.py` runs it against a stand-in with
+two made-up consoles that never touches the network (PIN `12345678`).
+
 <details>
 <summary>How the code is laid out</summary>
 
@@ -201,6 +237,8 @@ GitHub Actions builds all three on every push and publishes them on every tag.
 | `cryptopad/skins.py`, `looksserver.py` | the skins that are out, codes, choices, supporter keys |
 | `cryptopad/supporter.py`, `keys.py` | supporter keys; the project's public keys |
 | `cryptopad/updater.py` | update check and one-click update |
+| `cryptopad/console.py`, `psn.py` | playing on the console through controltogether-pad; the PlayStation account |
+| `scripts/fetch_helper.py` | puts controltogether-pad into a build, from ControlTogether's release (`cryptopad/helper/release.json`) |
 | `cryptopad/web/` | the overlay and the panel (HTML, CSS, JS) and the controller pictures |
 | `tests/` | unit tests, the local server's guards, end-to-end purchases |
 
@@ -213,6 +251,13 @@ CryptoPad's code is under the [MIT licence](./LICENSE). The controller pictures 
 designs © CrazyGrape 2021, CC BY 3.0 US). The general designs of the controllers and their logos
 belong to Sony Interactive Entertainment and Microsoft. The controller skins are the project's
 artwork, downloaded at run time and licensed by the text inside each file, not by the MIT licence.
+
+**controltogether-pad**, the Remote Play program CryptoPad's builds carry, is not part of CryptoPad's
+code. It is a separate program from ControlTogether under the GNU AGPL 3.0 (with an OpenSSL
+exception). Its source is at <https://github.com/Crypto90/ControlTogether>, the version of a build at
+the tag in [`cryptopad/helper/release.json`](./cryptopad/helper/release.json). CryptoPad links none
+of its code: it starts it as a program and talks to it over standard input and output
+([`cryptopad/helper/NOTICE.md`](./cryptopad/helper/NOTICE.md)).
 
 ## Play together
 

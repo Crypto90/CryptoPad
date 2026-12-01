@@ -20,7 +20,8 @@ a = Analysis(
     ["CryptoPad.py"],
     pathex=[],
     binaries=[],
-    datas=[("cryptopad/web", "cryptopad/web")],
+    # cryptopad/helper: controltogether-pad (scripts/fetch_helper.py), a separate AGPL program CryptoPad starts
+    datas=[("cryptopad/web", "cryptopad/web"), ("cryptopad/helper", "cryptopad/helper")],
     hiddenimports=hidden,
     hookspath=[],
     hooksconfig={},

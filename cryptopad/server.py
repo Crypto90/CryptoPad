@@ -59,10 +59,11 @@ class Hub:
 class Core:
     """What the server, the window and the input process share."""
 
-    def __init__(self, settings, skins, port: int, lan_ip: str, updater=None):
+    def __init__(self, settings, skins, port: int, lan_ip: str, updater=None, consoles=None):
         self.settings = settings
         self.skins = skins
         self.updater = updater
+        self.consoles = consoles  # console.Consoles: playing on a PS5 or PS4 over Remote Play
         self.port = port
         self.lan_ip = lan_ip
         self.token = secrets.token_urlsafe(24)
@@ -90,6 +91,8 @@ class Core:
             self.error = state["error"]
             self.log(self.error, "error")
         self.pad = state
+        if self.consoles is not None:
+            self.consoles.feed(state)  # the controller you hold, never the demo
         if before.get("connected") != state.get("connected") or before.get("name") != state.get("name"):
             if state.get("connected"):
                 self.log(f"Controller connected: {state.get('name')}", "success")
@@ -171,6 +174,7 @@ class Core:
                       "controltogether": keys.CONTROLTOGETHER_URL, "cryptopad": keys.CRYPTOPAD_URL},
             "migratedFrom": s.get("migrated_from"),
             "update": self.updater.state() if self.updater else None,
+            "console": self.consoles.state() if self.consoles else None,
             **self.skins.state(),
         }
 
@@ -320,6 +324,53 @@ def create_app(core: Core) -> Flask:
         if "device" in data and core.commands is not None:
             core.commands.put({"choose": data["device"]})
         return jsonify({"ok": True})
+
+    # -------------------------------------------------------------- playing on the console
+
+    def consoles():
+        if core.consoles is None:
+            abort(404)
+        return core.consoles
+
+    def text(value) -> str:
+        return value if isinstance(value, str) else ""
+
+    @app.post("/api/console/account")
+    @local_only
+    def console_account():
+        return jsonify(consoles().link_account(text(body().get("pasted"))))
+
+    @app.post("/api/console/find")
+    @local_only
+    def console_find():
+        return jsonify(consoles().discover(text(body().get("host"))))
+
+    @app.post("/api/console/link")
+    @local_only
+    def console_link():
+        data = body()
+        return jsonify(consoles().register(text(data.get("key")), text(data.get("pin"))))
+
+    @app.post("/api/console/wake")
+    @local_only
+    def console_wake():
+        return jsonify(consoles().wake(text(body().get("key"))))
+
+    @app.post("/api/console/play")
+    @local_only
+    def console_play():
+        dualsense = core.pad.get("connected") and core.pad.get("kind") == 1  # a DualSense in your hands
+        return jsonify(consoles().play(text(body().get("key")), dualsense=bool(dualsense)))
+
+    @app.post("/api/console/stop")
+    @local_only
+    def console_stop():
+        return jsonify(consoles().stop())
+
+    @app.post("/api/console/forget")
+    @local_only
+    def console_forget():
+        return jsonify(consoles().forget(text(body().get("key"))))
 
     @app.post("/api/refresh")
     @local_only
