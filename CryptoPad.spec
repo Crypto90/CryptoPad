@@ -54,6 +54,9 @@ if sys.platform == "darwin":
             "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
+            # Play on the console (macOS 15+): asked once, for controltogether-pad, which CryptoPad starts
+            "NSLocalNetworkUsageDescription": "CryptoPad finds your PS5 or PS4 on your network and sends your "
+                                              "controller to it when you play on the console.",
             "NSHumanReadableCopyright": COPYRIGHT,
         },
     )

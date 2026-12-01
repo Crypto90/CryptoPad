@@ -9,5 +9,7 @@ ControlTogether by Crypto90. It speaks Remote Play with a PS5 or PS4 and is buil
   is the tag in `release.json`, at `https://github.com/Crypto90/ControlTogether/tree/<tag>`.
 
 CryptoPad (MIT) links none of its code. CryptoPad starts it as a program of its own and talks to it
-over its standard input and output (`cryptopad/console.py`). The builds carry it in this folder:
-`scripts/fetch_helper.py` puts it here from ControlTogether's release, checked by its SHA-256.
+over its standard input and output (`cryptopad/console.py`, the interface of ControlTogether's
+`docs/pad-helper.md`, protocol 1). The builds carry it in this folder, with the zip's `README.txt`
+(the exact source it was built from), `LICENSE.txt` and `THIRD-PARTY.txt`:
+`scripts/fetch_helper.py` puts all of it here from ControlTogether's release, checked by its SHA-256.

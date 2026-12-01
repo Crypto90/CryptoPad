@@ -456,7 +456,7 @@ function consoleRow(c) {
   const C = S.console;
   const idle = C.status === 'idle' && !C.busy;
   const here = C.playing === c.key && C.status !== 'idle';
-  const stateText = { ready: 'Ready', standby: 'In rest mode', unseen: 'Not seen just now' }[c.state] || c.state;
+  const stateText = { ready: 'Ready', standby: 'In rest mode', unknown: 'Found', unseen: 'Not seen just now' }[c.state] || c.state;
   const actions = [];
   if (!c.linked) {
     actions.push(h('button', {
@@ -493,9 +493,13 @@ function renderConsoleNow(C) {
         h('h3', {}, playing ? h('span', { class: 'live-dot' }) : h('span', { class: 'spinner' }),
           playing ? `Playing on ${name}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
         h('p', { text: playing ? 'Your controller plays on the console, and OBS keeps showing it.'
-          : C.status === 'waking' ? 'A console in rest mode takes up to half a minute.' : 'This takes a few seconds.' })),
-      h('button', { class: 'button' + (playing ? ' danger' : ''), type: 'button', text: playing ? 'Stop playing' : 'Cancel',
-        onclick: () => consoleAct('stop') }));
+          : C.pinWanted ? 'The console waits for your passcode, below.'
+          : C.status === 'waking' ? 'A console in rest mode takes 10 to 30 seconds.' : 'This takes a few seconds.' })),
+      h('div', { class: 'console-now-actions' },
+        playing ? h('button', { class: 'button', type: 'button', text: 'Rest mode', title: 'Put the console into rest mode, and stop',
+          onclick: () => consoleAct('rest') }) : null,
+        h('button', { class: 'button' + (playing ? ' danger' : ''), type: 'button', text: playing ? 'Stop playing' : 'Cancel',
+          onclick: () => consoleAct('stop') })));
     now.hidden = false;
   } else if (C.ended && C.ended !== endedSeen) {
     now.className = 'console-now ended';
@@ -511,6 +515,18 @@ function renderConsole() {
   $('console-badge').hidden = !C || C.status !== 'playing';
   if (!C) return;
   $('console-missing').hidden = C.helper;
+  if (C.helperState === 'unusable') {
+    $('console-missing-title').textContent = 'Remote Play does not work here';
+    $('console-missing-text').textContent = C.helperText;
+  }
+  $('console-passcode-card').hidden = !C.pinWanted;
+  $('console-passcode-text').textContent = C.pinIncorrect
+    ? 'That passcode was not right. Enter the one you use to sign in on the console.'
+    : 'The user signed in on the console has a passcode. Enter it here, as you would on the console.';
+  const note = { darwin: 'The first time, macOS asks whether CryptoPad may find devices on your local network: allow it.',
+    win32: 'The first time, Windows may ask about its firewall for controltogether-pad: allow private networks.' }[C.system];
+  $('console-system-note').hidden = !note;
+  $('console-system-note').textContent = note || '';
   $('psn-card').classList.toggle('off', !C.helper);
   $('consoles-card').classList.toggle('off', !C.helper);
   renderConsoleNow(C);
@@ -536,18 +552,19 @@ function renderConsole() {
     $('console-link-text').textContent = LINK_HOW[linking.target] || LINK_HOW.ps5;
   }
   const about = $('console-about');
-  about.replaceChildren('Remote Play comes from controltogether-pad, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. ',
+  about.replaceChildren(`Remote Play comes from controltogether-pad${C.helperVersion ? ' ' + C.helperVersion : ''}, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. `,
     h('a', { href: C.source, target: '_blank', rel: 'noopener', text: 'Its source' }), '.');
 }
 
 async function consoleAct(action, body, waiting) {
   const out = $('console-result');
-  if (action !== 'stop' && action !== 'play') {
+  const quiet = ['stop', 'play', 'rest'].includes(action);  // their news shows in the card above
+  if (!quiet) {
     out.textContent = waiting || 'One moment…';
     out.className = 'result';
   }
   const r = await api('/api/console/' + action, body);
-  if (action === 'play' || action === 'stop') {
+  if (quiet) {
     if (r.text && !r.ok) toast(r.text);
     return r;
   }
@@ -767,6 +784,12 @@ function wire() {
       toast(r.text);
       renderConsole();
     }
+  });
+  $('console-passcode-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('/api/console/passcode', { pin: $('console-passcode').value });
+    $('console-passcode').value = '';
+    if (!r.ok) toast(r.text);
   });
   $('console-link-cancel').addEventListener('click', () => {
     linking = null;

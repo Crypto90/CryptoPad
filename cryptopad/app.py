@@ -73,6 +73,13 @@ def start_input(core: Core):
     return process, stop
 
 
+def to_input(holder: dict, command: dict) -> None:
+    """A command for the input process (the console's rumble, its light bar), once it runs."""
+    core = holder.get("core")
+    if core is not None and core.commands is not None:
+        core.commands.put(command)
+
+
 def open_window(core: Core, url: str) -> bool:
     """CryptoPad's window: the panel in the system's web view. False if there is none here."""
     try:
@@ -128,8 +135,8 @@ def main(argv=None) -> int:
     consoles = Consoles(
         log=lambda text, level="info": holder["core"].log(text, level) if "core" in holder else None,
         changed=lambda: holder["core"].hub.publish("state", {}) if "core" in holder else None,
-        rumble=lambda left, right: holder["core"].commands.put({"rumble": [left, right]})
-        if "core" in holder and holder["core"].commands is not None else None)
+        rumble=lambda left, right, hold=True: to_input(holder, {"rumble": [left, right], "hold": hold}),
+        led=lambda r, g, b: to_input(holder, {"led": [r, g, b]}))
     core = Core(settings, skins, port, lan_ip(), updater, consoles)
     holder["core"] = core
     core.log(f"CryptoPad {VERSION} started." + (" Updated." if args.after_update else ""), "success" if args.after_update else "info")

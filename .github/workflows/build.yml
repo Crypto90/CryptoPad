@@ -45,14 +45,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Tests
-        run: python -m pytest -q
-
       - name: Remote Play program (controltogether-pad)
         shell: bash
         run: |
-          # A release build must carry the program named in cryptopad/helper/release.json; others may go without
+          # A release build must carry the program named in cryptopad/helper/release.json; others may go without.
+          # Fetched before the tests: tests/test_console_real.py then tries it against 127.0.0.1
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then python scripts/fetch_helper.py --require; else python scripts/fetch_helper.py; fi
+
+      - name: Tests
+        run: python -m pytest -q
 
       - name: Build
         run: pyinstaller --noconfirm CryptoPad.spec
@@ -98,11 +99,14 @@ jobs:
           curl -sf http://127.0.0.1:5390/api/status
           curl -sf -o /dev/null http://127.0.0.1:5390/
           curl -sf -o /dev/null "http://127.0.0.1:5390/pad/PS5%20(nova%20pink)/base.png"
-          # The Remote Play program is found in the build when it was fetched
-          want=$(python -c "import json; print('true' if json.load(open('cryptopad/helper/release.json'))['tag'] else 'false')")
-          got=$(curl -sf http://127.0.0.1:5390/api/state | python -c "import json, sys; print(str(json.load(sys.stdin)['console']['helper']).lower())")
+          # The Remote Play program: found in the build and answering --version (protocol 1) when it was fetched
+          want=$(python -c "import json; print('ok' if json.load(open('cryptopad/helper/release.json'))['tag'] else 'missing')")
+          for i in $(seq 1 20); do
+            got=$(curl -sf http://127.0.0.1:5390/api/state | python -c "import json, sys; c = json.load(sys.stdin)['console']; print(c['helperState'], c['helperVersion'], c['helperText'])")
+            case "$got" in checking*) sleep 1 ;; *) break ;; esac
+          done
           echo "Remote Play program in the build: $got (wanted: $want)"
-          [ "$got" = "$want" ]
+          [ "${got%% *}" = "$want" ]
 
       - name: One-click update check
         shell: bash

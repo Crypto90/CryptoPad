@@ -618,6 +618,8 @@ select { flex: 0 1 280px; }
   background: radial-gradient(130% 160% at 0% 0%, rgba(0, 210, 255, 0.14), transparent 58%), var(--surface);
 }
 .console-now.ended { border-color: rgba(251, 191, 36, 0.3); }
+.console-now-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.console-passcode { margin-bottom: 12px; border-color: rgba(251, 191, 36, 0.35); }
 .console-now h3 { display: flex; align-items: center; gap: 10px; font-size: 15.5px; margin: 0 0 2px; }
 .console-now p { color: var(--muted); }
 .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--good); animation: live 1.8s ease-out infinite; }
