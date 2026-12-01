@@ -31,7 +31,7 @@ LOOKS_URL = "https://gamernova.net/api/psrpt_looks.php"
 KOFI_SHOP = "https://ko-fi.com/crypto90/shop"
 KOFI_SUPPORT = "https://ko-fi.com/crypto90"
 KOFI_ANY_FOUR = "https://ko-fi.com/s/d33b0bdbf8"
-CONTROLTOGETHER_URL = "https://github.com/Crypto90/ControlTogether"
+CONTROLTOGETHER_URL = "https://controltogether.com"
 CRYPTOPAD_URL = "https://github.com/Crypto90/CryptoPad"
 
 

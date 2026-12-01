@@ -5,7 +5,7 @@
 # CryptoPad
 
 **Your controller, live in OBS.** Free colours for everybody, and the controller skins of
-[ControlTogether](https://github.com/Crypto90/ControlTogether), with a new one every Monday.
+[ControlTogether](https://controltogether.com), with a new one every Monday.
 
 [![Release](https://img.shields.io/github/v/release/Crypto90/CryptoPad?style=for-the-badge&color=00d2ff&logo=github)](https://github.com/Crypto90/CryptoPad/releases/latest)
 [![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-a77bff?style=for-the-badge)](#download)
@@ -98,10 +98,11 @@ Enter the code from your order's e-mail under **Supporter & purchases › Bought
 pastes the supporter key from ControlTogether (Settings › Supporter), or redeems the membership's
 code: its key then comes, and renews, by itself.
 
-- **One purchase, both apps.** The same code works in ControlTogether and in CryptoPad, on up to three
-  computers in all. Skins picked with "any 4" are the code's for good, in both apps.
+- **One purchase, both apps.** The same code works in ControlTogether and in CryptoPad, six times in
+  all: each app on each computer counts once. Skins picked with "any 4" are the code's for good, in
+  both apps.
 - **Lost your code?** CryptoPad asks for a new one, sent to the address of your order.
-- **On three computers already?** Move the code here with a number sent to that address.
+- **All six places taken?** Move the code here with a number sent to that address.
 - **Selling or resetting a computer?** *Remove this computer from my purchases* frees its places.
 
 <img src="./docs/screenshots/purchases.png" alt="Supporter key and Ko-fi codes" width="760">
@@ -216,8 +217,12 @@ artwork, downloaded at run time and licensed by the text inside each file, not b
 
 ## Play together
 
-CryptoPad's skins come from **[ControlTogether](https://github.com/Crypto90/ControlTogether)**: play
-your console or computer games together over the internet, with friends in the browser or the app,
-and the same skins for everybody in your session.
+Want more than an overlay? **[ControlTogether](https://controltogether.com)**: friends join your game
+with a link and play on their own controllers. Free.
+
+- Your console or computer games, played together over the internet, with friends in the browser or
+  the app.
+- The same skins for everybody in your session; CryptoPad's skins come from there.
+- Your Ko-fi codes and supporter key work in both apps.
 
 If CryptoPad is on your stream, a coffee keeps it going: [ko-fi.com/crypto90](https://ko-fi.com/crypto90) ♥
