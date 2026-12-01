@@ -109,3 +109,43 @@ def test_answers_replace_the_proofs_only_when_they_carry_some(make):
     assert s.settings.get("proofs") == [first]
     s._take_answer("ABCD-EFGH-JKMN-PQRS", {"skins": [], "proofs": ["not a proof", 5]})
     assert s.settings.get("proofs") == [first]
+
+
+def test_the_built_in_key_is_the_servers(tmp_path, monkeypatch):
+    from cryptopad import keys
+    from cryptopad.ownership import _b64url
+    # The looks server's proof key (gamernova.net, 2026-12-01), as ControlTogether's PSRPT_PROOF_PUBKEY
+    assert keys.PROOF_PUBLIC_KEY == "V7VsVnK8372km23so04DALe9uieXZ3P4zrjNAjwaL2w"
+    assert len(_b64url(keys.PROOF_PUBLIC_KEY)) == 32
+    assert keys.PROOFS_NEEDED_FROM == 1803859200  # 2027-03-01 00:00 UTC
+    monkeypatch.setenv("CRYPTOPAD_DATA", str(tmp_path))
+    s = Skins(Settings(), folder=str(tmp_path / "skins"), server=NoServer())
+    assert s.proof_key == keys.PROOF_PUBLIC_KEY
+    # A proof from another key (the test vector's) is not one of the server's
+    now = int(time.time())
+    s.settings.update(proofs=[issue_proof(SEED, s.inst(), "skin:night-drive", now, now + 86400)])
+    assert "night-drive" not in s.proven()
+
+
+class OldServer:
+    """The looks server before proofs: it knows no action=proof."""
+    def __init__(self):
+        self.asked = []
+
+    def post(self, action, **fields):
+        from cryptopad.looksserver import ServerError
+        self.asked.append(action)
+        raise ServerError("unknown action", 400, {"ok": False, "error": "unknown action"})
+
+
+def test_a_server_without_proofs_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("CRYPTOPAD_DATA", str(tmp_path))
+    said = []
+    server = OldServer()
+    s = Skins(Settings(), folder=str(tmp_path / "skins"), server=server, log=lambda text, level="info": said.append(level),
+              proofs_needed_from=int(time.time()) + 86400)  # the built-in key, before its day
+    s.settings.update(codes=["ABCD-EFGH-JKMN-PQRS"], skins_owned=["forged-iron"])
+    s._sync_proofs()
+    assert server.asked == ["proof"]
+    assert "warn" not in said and s.settings.get("proofs") == []
+    assert s.owned("forged-iron")  # the list from 0.3.0 still counts

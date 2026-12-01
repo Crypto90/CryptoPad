@@ -13,10 +13,10 @@ SKIN_PUBLIC_KEY = "kF57pEeza3fAG7yGRxYH6Y5x5u-fBM2wB0jsH2KrLA0"
 SUPPORTER_PUBLIC_KEY = "3T_eRiJiscwiP1dkxhdM6wJTb8vELICk5DXUoJSozdU"
 
 #: Ownership proofs (ownership.py): the looks server's proof key, Ed25519, base64url, 32 bytes. The
-#: same as ControlTogether's PSRPT_PROOF_PUBKEY. Empty: this build knows no proofs and goes by the
-#: list in its settings, as CryptoPad 0.3.0 did. Made by the user on the server ("php psrpt_looks.php
-#: proofkey <file>", which prints this public half).
-PROOF_PUBLIC_KEY = ""
+#: same as ControlTogether's PSRPT_PROOF_PUBKEY. Made on gamernova.net on 2026-12-01 ("php
+#: psrpt_looks.php proofkey <file>", which prints this public half); the server signs proofs only.
+#: Empty: a build knows no proofs and goes by the list in its settings, as CryptoPad 0.3.0 did.
+PROOF_PUBLIC_KEY = "V7VsVnK8372km23so04DALe9uieXZ3P4zrjNAjwaL2w"
 
 #: From this day (2027-03-01 00:00 UTC, as ControlTogether's kProofsNeededFrom) a build with a proof
 #: key counts proofs only; before it also the list kept from 0.3.0, so that nothing goes away for a
