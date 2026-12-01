@@ -23,7 +23,8 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 from . import VERSION, keys, paths, skinfile
 from .gamepad import IDLE, demo_state
-from .settings import SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name, shape_of_colour
+from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name,
+                       shape_of_colour)
 
 LOCAL_ADDRESSES = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
@@ -221,7 +222,13 @@ def create_app(core: Core) -> Flask:
 
     @app.get("/pad/<path:name>")
     def pad_pictures(name):
-        return send_from_directory(os.path.join(web, "pad"), name, max_age=86400)
+        pads = os.path.join(web, "pad")
+        # A colour drawn from another one's pictures brings only those it changes (base.svg and so on)
+        folder, _, file = name.partition("/")
+        drawn_from = DRAWN_FROM.get(folder)
+        if drawn_from and file and not os.path.isfile(os.path.join(pads, folder, file)):
+            return send_from_directory(os.path.join(pads, drawn_from), file, max_age=86400)
+        return send_from_directory(pads, name, max_age=86400)
 
     @app.get("/sprite/<sid>/<int:version>/<shape>/<name>.svg")
     def sprite(sid, version, shape, name):

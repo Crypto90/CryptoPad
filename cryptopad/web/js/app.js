@@ -214,8 +214,8 @@ function renderStatus() {
 
 const COLOUR_SECTIONS = [
   { shape: 'ds', title: 'PS5 controller', note: 'Fourteen colours of the PS5 controller.' },
-  { shape: 'ds4', title: 'PS4 controller', note: 'The PS4 controller in its five colours.' },
-  { shape: 'xb', title: 'Xbox controller', note: 'The Xbox controller in its four colours.' },
+  { shape: 'ds4', title: 'PS4 controller', note: 'Fifteen colours of the PS4 controller.' },
+  { shape: 'xb', title: 'Xbox controller', note: 'Seventeen colours of the Xbox controller, the Elite among them.' },
 ];
 
 function colourOf(folder) {
@@ -235,7 +235,7 @@ function colourCard(shape, colour) {
   const tag = inUse ? (now.follows ? 'In use · nearest' : 'In use') : 'Use · free';
   return h('button', {
     class: 'pick' + (inUse ? ' in-use' : ''), type: 'button', 'aria-pressed': inUse ? 'true' : 'false',
-    title: `The ${SHAPE_NAMES[shape]} controller in ${colour.name}`,
+    title: `${SHAPE_NAMES[shape]} controller: ${colour.name}`,
     onclick: () => pickColour(shape, colour.folder),
   }, pic, h('div', { class: 'card-foot column' },
     h('span', { class: 'card-name', text: colour.name }),
