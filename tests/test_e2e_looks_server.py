@@ -142,16 +142,20 @@ def test_any_four_of_your_choice(server, skins):
     assert skins.state()["credits"][0]["left"] == 1
 
 
-def test_three_computers_per_code(server, tmp_path, monkeypatch):
+def test_a_code_has_its_places(server, tmp_path, monkeypatch):
+    # Six installations since 2026-12 (ControlTogether and CryptoPad take one each per computer); three before
     code = server["issue"]("skin:classic-one")
     answers = []
-    for n in range(4):
+    for n in range(7):
         monkeypatch.setenv("CRYPTOPAD_DATA", str(tmp_path / f"pc{n}"))
         s = Skins(Settings(), folder=str(tmp_path / f"pc{n}" / "skins"), skin_key=server["skin_keys"].public,
                   supporter_key=server["supporter_keys"].public, server=LooksServer(server["url"]))
         answers.append(s.redeem(code))
-    assert [a["ok"] for a in answers] == [True, True, True, False]
-    assert "3 computers" in answers[3]["text"]
+        if not answers[-1]["ok"]:
+            break
+    places = len(answers) - 1
+    assert places in (3, 6) and all(a["ok"] for a in answers[:-1]) and not answers[-1]["ok"]
+    assert answers[-1]["code"] == "full" and f"{places} computers" in answers[-1]["text"]
 
 
 def test_release_gives_the_place_back(server, skins):

@@ -494,6 +494,27 @@ details.card[open] summary h3::after { transform: rotate(90deg); }
 details.card summary span { color: var(--muted); }
 .danger-zone { border-color: rgba(248, 113, 113, 0.22); }
 
+/* ControlTogether, for playing together */
+.together {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(0, 210, 255, 0.14), transparent 60%),
+    linear-gradient(120deg, rgba(167, 123, 255, 0.12), rgba(0, 210, 255, 0.04)),
+    var(--surface);
+  border: 1px solid rgba(0, 210, 255, 0.24);
+}
+.together h3 { font-size: 15px; margin-bottom: 4px; }
+.together p { color: #c4cad8; max-width: 60ch; }
+.together p b { color: var(--text); }
+.together .fine { color: var(--muted); margin-top: 4px; font-size: 12.5px; }
+
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.spread { justify-content: space-between; flex-wrap: nowrap; }
 .row.end { justify-content: flex-end; }

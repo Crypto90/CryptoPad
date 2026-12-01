@@ -1,14 +1,12 @@
-# CryptoPad 0.3.2: your purchases, proven
+# CryptoPad 0.3.3: six places for each code
 
 ### Better
 
-- **Proofs of what you bought.** With every code you redeem and every skin you choose, the skins
-  server now signs a proof for each skin of yours, bound to a key this installation makes for itself.
-  CryptoPad checks it on your computer, offline, and fetches fresh ones by itself while it is online.
-  The same proofs work in ControlTogether.
-- Nothing changes for you: skins you bought stay yours. Until 1 March 2027 CryptoPad also counts what
-  it noted before, so that everybody's proofs arrive first.
-- Supporter keys work as before.
+- **A Ko-fi code now works six times in all**, in ControlTogether and in CryptoPad: each app on each
+  computer counts once. So three computers with both apps, or six with one of them.
+- **All six places taken?** Move the code here with a number sent to your order's e-mail address.
+- **Want to play together?** CryptoPad's Setup now points to ControlTogether: friends join your game
+  with a link and play on their own controllers. Free.
 
 ### Downloads
 

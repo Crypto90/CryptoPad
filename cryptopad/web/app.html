@@ -111,7 +111,7 @@
 
         <div class="card form-card">
           <h3>Bought on Ko-fi</h3>
-          <p>Enter the code from the e-mail of your order: a skin, a look with its skin, skins to choose, or a membership. A code works on up to three computers, ControlTogether and CryptoPad counted together.</p>
+          <p>Enter the code from the e-mail of your order: a skin, a look with its skin, skins to choose, or a membership. The same code works in ControlTogether and in CryptoPad, six times in all: each app on each computer counts once.</p>
           <form id="redeem-form" class="row">
             <input id="code" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR" aria-label="Code from Ko-fi" maxlength="24">
             <button type="submit" class="button primary">Redeem</button>
@@ -130,7 +130,7 @@
         </details>
 
         <details class="card form-card" id="move-card">
-          <summary><h3>Code in use on three computers?</h3><span>Move it here: this computer takes the place of the one used longest ago.</span></summary>
+          <summary><h3>All six places taken?</h3><span>Move the code here: CryptoPad on this computer takes the place used longest ago.</span></summary>
           <form id="move-form" class="row">
             <input id="move-code" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code to move">
             <input id="move-email" type="email" autocomplete="email" placeholder="E-mail of the order" aria-label="E-mail address of the order">
@@ -145,7 +145,7 @@
 
         <div class="card form-card danger-zone">
           <h3>Remove this computer from my purchases</h3>
-          <p>Before selling or resetting this computer: its places on your codes go free for another one. The skins you bought leave this computer with them.</p>
+          <p>Before selling or resetting this computer: CryptoPad's places on your codes go free for another one. The skins you bought leave this computer with them.</p>
           <div class="row"><button type="button" class="button danger" id="release">Remove this computer</button></div>
           <p class="result" id="release-result" role="status"></p>
         </div>
@@ -201,6 +201,14 @@
           </div>
           <div class="row"><button type="button" class="button" id="update-check">Check now</button></div>
         </div>
+        <div class="together" id="together">
+          <div class="together-text">
+            <h3>Want to play together?</h3>
+            <p><b>ControlTogether</b>: friends join your game with a link and play on their own controllers. Free.</p>
+            <p class="fine">The same skins for everybody in your session, and your Ko-fi codes and supporter key work there too.</p>
+          </div>
+          <a class="button primary" href="https://controltogether.com" target="_blank" rel="noopener">Get ControlTogether</a>
+        </div>
       </div>
     </section>
   </div>
@@ -210,7 +218,7 @@
       <span class="activity-dot"></span><span id="activity-last">Starting…</span>
     </button>
     <div class="foot-links">
-      <a href="https://github.com/Crypto90/ControlTogether" target="_blank" rel="noopener" id="ct-link">Play together: ControlTogether</a>
+      <a href="https://controltogether.com" target="_blank" rel="noopener" id="ct-link">Play together: ControlTogether</a>
       <a href="https://github.com/Crypto90/CryptoPad" target="_blank" rel="noopener">CryptoPad on GitHub</a>
       <a href="https://ko-fi.com/crypto90" target="_blank" rel="noopener" class="heart">♥ Support</a>
     </div>
