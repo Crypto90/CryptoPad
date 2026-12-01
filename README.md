@@ -163,17 +163,21 @@ controller has to stay on the computer, for an overlay of a console game.
    - a **PlayStation**: **Link**, and enter the 8 digits the console shows under *Settings › System ›
      Remote Play › Link Device* (PS5) or *Settings › Remote Play Connection Settings › Add Device*
      (PS4);
-   - a **game computer** (a Steam Machine, Steam Deck or PC running ControlTogether's game computer
-     service): **Pair**, and enter the 8-digit PIN it shows on its own screen. It then lists this
-     computer as "CryptoPad on …", and plugs in a controller of its own for yours.
-3. **Play**: a console in rest mode is woken first, a game computer over Wake-on-LAN when it gave its
-   address. If the console's user has a passcode, CryptoPad asks for it. **Stop playing** gives the
-   controller back; **Rest mode** sends a PlayStation to rest.
+   - a **game computer** (a Steam Deck, Steam Machine, PC or Mac running ControlTogether's game
+     computer service, `controltogether-host`): **Pair**, and enter the 8-digit PIN it shows on its
+     own screen (one without a screen shows it in a terminal: `controltogether-host pair`). It then
+     lists this computer as "CryptoPad on …", and plugs in an Xbox 360 controller of its own for yours.
+     A computer with only the ControlTogether app open is shown too, greyed: set it up as a game
+     computer first.
+3. **Play**: a console in rest mode is woken first; a sleeping Linux game computer over Wake-on-LAN.
+   If the console's user has a passcode, CryptoPad asks for it. A game computer that another app plays
+   on asks whether to **Take over**; in Desktop Mode, somebody there may have to choose on its screen
+   what to share. **Stop playing** gives the controller back; **Rest mode** sends a PlayStation to rest.
 
 Any controller CryptoPad reads works, an Xbox one too: A is Cross, B Circle, X Square, Y Triangle,
 View Share, Menu Options, the Xbox button PS. The console's rumble comes back to your controller, a
-DualSense's haptics as rumble, and the game's light bar colour too. Adaptive triggers, the touchpad's
-surface and motion are not passed on yet.
+DualSense's haptics as rumble, and the game's light bar colour too (from a game computer: its rumble).
+Adaptive triggers, the touchpad's surface and motion are not passed on yet.
 
 - **Systems:** Windows 10 and 11, macOS 15 or newer on Apple silicon, Linux on x86-64. A PS5, or a
   PS4 with system software 8.0 or newer, on the same network (or reachable, such as through a VPN).

@@ -5,6 +5,7 @@ console answers. Nothing on the network is asked. Skipped without the program.""
 import json
 import os
 import threading
+import time
 
 import pytest
 
@@ -20,6 +21,7 @@ KEYS = {"regist_key": "63343561356532660000000000000000", "rp_key": "00112233445
 def test_its_version_speaks_protocol_1():
     events = console.run(COMMAND, ["--version"])
     assert events[0]["event"] == "version" and events[0]["protocol"] == console.PROTOCOL
+    assert "gc" in events[0].get("targets", [])
 
 
 def test_discover_on_this_computer_finds_nothing():
@@ -54,3 +56,47 @@ def test_a_session_nobody_answers_ends_with_quit_then_error(tmp_path):
     assert events[-3]["reason"] == events[-2]["code"] == "session_request_failed"
     assert events[-1]["exit"] == 1
     assert (tmp_path / "pad.log").read_text().strip()
+
+
+# Game computers, on 127.0.0.1 only. Not wake --target gc: its magic packets go to the network's broadcast addresses.
+GC_KEYS = {"app_id": "a1" * 16, "pair_key": "5e" * 32}
+
+
+def test_pair_where_no_game_computer_answers():
+    with pytest.raises(console.HelperError) as e:
+        console.run(COMMAND, ["pair", "--host", "127.0.0.1"], timeout=60)
+    assert e.value.code == "no_answer"
+    with pytest.raises(console.HelperError) as e:
+        console.run(COMMAND, ["pair", "--host", "127.0.0.1", "--app-id", "zz"])
+    assert e.value.code == "bad_arguments"
+
+
+def test_the_panels_pairing_where_no_game_computer_answers(tmp_path):
+    c = console.Consoles(find=lambda: COMMAND, folder=str(tmp_path))
+    key = "gc-" + "00" * 16
+    c.found[key] = {"host": "127.0.0.1", "port": 9413, "name": "Loopback", "target": "gc", "id": "00" * 16, "kind": "pc",
+                    "system": "linux", "version": "", "state": "ready", "busy_with": "", "game": "", "wake": []}
+    assert c.pair(key)["ok"]
+    deadline = time.monotonic() + 60
+    while c.state()["pairing"] and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert c.state()["pairResult"] == {"ok": False, "text": "Loopback does not answer. Is its game computer service "
+                                                             "running, and is it on this network?"}
+
+
+def test_a_game_computer_session_nobody_answers(tmp_path):
+    events, done = [], threading.Event()
+
+    def on_event(event):
+        events.append(event)
+        if event["event"] == "ended":
+            done.set()
+
+    session = console.PlaySession(COMMAND, "127.0.0.1", "gc", GC_KEYS, False, on_event, retry=0,
+                                  log_path=str(tmp_path / "pad.log"), port=9413)
+    session.send({"connected": True, "buttons": 1})
+    session.command({"cmd": "standby"})  # nothing for a game computer: a warning, and it goes on
+    assert done.wait(60), events
+    kinds = [e["event"] for e in events]
+    assert kinds[0] == "connecting" and kinds[-3:] == ["quit", "error", "ended"], json.dumps(events)
+    assert events[-3]["reason"] == events[-2]["code"] == "no_answer" and events[-1]["exit"] == 1
