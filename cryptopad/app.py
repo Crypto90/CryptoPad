@@ -15,6 +15,7 @@ import urllib.request
 import webbrowser
 
 from . import VERSION, gamepad, updater as updates
+from .console import Consoles
 from .server import Core, create_app
 from .settings import Settings
 from .skins import Skins
@@ -124,7 +125,12 @@ def main(argv=None) -> int:
     holder = {}
     skins = Skins(settings, log=lambda text, level="info": holder["core"].log(text, level) if "core" in holder else None)
     updater = updates.Updater(settings, log=lambda text, level="info": holder["core"].log(text, level) if "core" in holder else None)
-    core = Core(settings, skins, port, lan_ip(), updater)
+    consoles = Consoles(
+        log=lambda text, level="info": holder["core"].log(text, level) if "core" in holder else None,
+        changed=lambda: holder["core"].hub.publish("state", {}) if "core" in holder else None,
+        rumble=lambda left, right: holder["core"].commands.put({"rumble": [left, right]})
+        if "core" in holder and holder["core"].commands is not None else None)
+    core = Core(settings, skins, port, lan_ip(), updater, consoles)
     holder["core"] = core
     core.log(f"CryptoPad {VERSION} started." + (" Updated." if args.after_update else ""), "success" if args.after_update else "info")
     if port != preferred:
@@ -168,6 +174,7 @@ def main(argv=None) -> int:
         except KeyboardInterrupt:
             pass
     core.quit.set()
+    consoles.stop()  # the console's connection ends with CryptoPad
     if stop is not None:
         stop.set()
         process.join(timeout=1.5)

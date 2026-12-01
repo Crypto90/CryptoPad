@@ -6,6 +6,7 @@ echo ================================================================
 python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 python -m pytest -q || goto :failed
+python scripts/fetch_helper.py || goto :failed
 pyinstaller --noconfirm CryptoPad.spec || goto :failed
 
 echo.

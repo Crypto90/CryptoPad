@@ -48,6 +48,12 @@ jobs:
       - name: Tests
         run: python -m pytest -q
 
+      - name: Remote Play program (controltogether-pad)
+        shell: bash
+        run: |
+          # A release build must carry the program named in cryptopad/helper/release.json; others may go without
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then python scripts/fetch_helper.py --require; else python scripts/fetch_helper.py; fi
+
       - name: Build
         run: pyinstaller --noconfirm CryptoPad.spec
 
@@ -92,6 +98,11 @@ jobs:
           curl -sf http://127.0.0.1:5390/api/status
           curl -sf -o /dev/null http://127.0.0.1:5390/
           curl -sf -o /dev/null "http://127.0.0.1:5390/pad/PS5%20(nova%20pink)/base.png"
+          # The Remote Play program is found in the build when it was fetched
+          want=$(python -c "import json; print('true' if json.load(open('cryptopad/helper/release.json'))['tag'] else 'false')")
+          got=$(curl -sf http://127.0.0.1:5390/api/state | python -c "import json, sys; print(str(json.load(sys.stdin)['console']['helper']).lower())")
+          echo "Remote Play program in the build: $got (wanted: $want)"
+          [ "$got" = "$want" ]
 
       - name: One-click update check
         shell: bash

@@ -114,6 +114,24 @@ def demo_state(t: float) -> dict:
             "rx": round(32767 * math.sin(angle * 0.7)), "ry": round(32767 * math.cos(angle * 1.3))}
 
 
+def rumble(device, values) -> None:
+    """The console's rumble on the controller in use (Remote Play): low and high motor, 0..255 each."""
+    if not device:
+        return
+    try:
+        low, high = (max(0, min(255, int(v))) / 255 for v in values)
+    except (TypeError, ValueError):
+        return
+    target = device.get("pad") or device.get("joystick")
+    try:
+        if low or high:
+            target.rumble(low, high, 5000)  # renewed with each change; ends by itself if the console goes
+        else:
+            target.stop_rumble()
+    except Exception:  # noqa: BLE001 - a controller without motors, or an older SDL
+        pass
+
+
 def run(out_q, cmd_q, stop) -> None:
     """The input process: polls the controllers about 250 times a second until `stop` is set."""
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -132,6 +150,7 @@ def run(out_q, cmd_q, stop) -> None:
 
     devices = {}  # instance id -> {"name", "kind", "pad", "joystick"}
     chosen = None
+    current = None
     last = None
     last_sent = 0.0
 
@@ -158,6 +177,8 @@ def run(out_q, cmd_q, stop) -> None:
             if isinstance(cmd, dict) and "choose" in cmd:
                 chosen = cmd["choose"]
                 last = None
+            if isinstance(cmd, dict) and "rumble" in cmd:
+                rumble(devices.get(current), cmd["rumble"])
         rescan = False
         for event in pygame.event.get():
             if event.type in (pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED):
@@ -167,6 +188,7 @@ def run(out_q, cmd_q, stop) -> None:
             last = None
         ids = list(devices)
         use = chosen if chosen in devices else (ids[0] if ids else None)
+        current = use
         if use is None:
             state = dict(IDLE)
         else:
