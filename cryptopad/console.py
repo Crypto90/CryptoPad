@@ -1,4 +1,6 @@
-"""Play on the console: the controller CryptoPad reads, sent on to a PS5 or PS4 over Remote Play.
+"""Play on the console: the controller CryptoPad reads, sent on to a PS5 or PS4 over Remote Play, or
+to a ControlTogether game computer (controltogether-host, ``--target gc``), which pairs once with a PIN
+shown on its own screen.
 
 Only the controller goes to the console, with no picture coming back, and CryptoPad keeps drawing it
 in OBS as before.
@@ -44,6 +46,9 @@ HELPER_SOURCE = "https://github.com/Crypto90/ControlTogether"
 STORE = "consoles.json"
 TARGETS = ("ps5", "ps4")
 STATES = ("ready", "standby", "unknown")
+GC = "gc"                  # a ControlTogether game computer (controltogether-host): --target gc
+GC_STATES = ("ready", "busy", "app_only")  # app_only: only the ControlTogether app is open, no service to pair
+MAC = re.compile(r"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$")
 HEX = {"regist_key": 32, "rp_key": 32, "server_mac": 12}  # hex digits of the keys register prints
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # Windows: no black box for each run
 STATE_KEYS = ("buttons", "l2", "r2", "lx", "ly", "rx", "ry")
@@ -175,9 +180,9 @@ class PlaySession:
     """``play``: the program kept running, the controller's states written to it, its news read back."""
 
     def __init__(self, command: list, host: str, target: str, keys: dict, dualsense: bool, on_event,
-                 retry: int = 20, log_path: str | None = None):
+                 retry: int = 20, log_path: str | None = None, port: int = 0):
         args = ["play", "--host", host, "--target", target, "--retry-seconds", str(int(retry))]
-        args += ["--dualsense"] if dualsense else []
+        args += (["--port", str(int(port))] if port else []) + (["--dualsense"] if dualsense else [])
         self.on_event = on_event
         self.cond = threading.Condition()
         self.wlock = threading.Lock()  # the writer thread, stop() and command() write to the same pipe
@@ -274,6 +279,65 @@ class PlaySession:
                 self.p.kill()
 
 
+class PairSession:
+    """``pair``: a game computer shows a PIN on its own screen, and the program waits for it on stdin."""
+
+    def __init__(self, command: list, host: str, port: int, on_event, log_path: str | None = None):
+        args = ["pair", "--host", host] + (["--port", str(int(port))] if port else [])
+        self.on_event = on_event
+        try:
+            self.p = subprocess.Popen(command + args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                      bufsize=1, creationflags=NO_WINDOW)
+        except OSError as e:
+            raise HelperError("start", f"The Remote Play program could not start ({e}).") from None
+        threading.Thread(target=self._read, name="pad-pair-out", daemon=True).start()
+        threading.Thread(target=_drain, args=(self.p.stderr, log_path), name="pad-pair-err", daemon=True).start()
+
+    def _read(self) -> None:
+        for line in self.p.stdout:
+            for event in _lines(line):
+                self.on_event(event)
+        self.on_event({"event": "ended", "exit": self.p.wait()})
+
+    def pin(self, pin: str) -> bool:
+        try:
+            self.p.stdin.write(json.dumps({"pin": pin}) + "\n")
+            self.p.stdin.flush()
+            return True
+        except (OSError, ValueError):
+            return False
+
+    def cancel(self) -> None:
+        try:
+            self.p.stdin.close()
+        except (OSError, ValueError):
+            pass
+        try:
+            self.p.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+
+
+def _drain(stream, log_path: str | None) -> None:
+    """The program's log for people: to a file, never parsed, always read (a full pipe would stop it)."""
+    out = None
+    if log_path:
+        try:
+            out = open(log_path, "w", encoding="utf-8")
+        except OSError:
+            out = None
+    for line in stream:
+        if out:
+            try:
+                out.write(line)
+                out.flush()
+            except (OSError, ValueError):
+                pass
+    if out:
+        out.close()
+
+
 def _mac_major() -> int:
     try:
         return int(platform.mac_ver()[0].split(".")[0])
@@ -318,6 +382,31 @@ def clean_host(text) -> str:
     return text if re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?", text) else ""
 
 
+def gc_key(value) -> str:
+    """A game computer's identity in CryptoPad: "gc-" and its id, letters and digits only."""
+    bare = re.sub(r"[^A-Za-z0-9]", "", str(value or ""))[:64].lower()
+    return "gc-" + bare if bare else ""
+
+
+def clean_macs(values) -> list:
+    """The Wake-on-LAN addresses a game computer gives, as aa:bb:cc:dd:ee:ff."""
+    out = []
+    for v in values if isinstance(values, list) else []:
+        hexes = re.sub(r"[^0-9a-f]", "", str(v).lower())
+        mac = ":".join(hexes[i:i + 2] for i in range(0, 12, 2)) if len(hexes) == 12 else ""
+        if MAC.match(mac) and mac not in out:
+            out.append(mac)
+    return out[:8]
+
+
+def clean_port(value) -> int:
+    try:
+        port = int(value)
+    except (TypeError, ValueError):
+        return 0
+    return port if 0 < port < 65536 else 0
+
+
 def console_key(value) -> str:
     """A console's identity: its MAC address (the discovery's id, the registration's server_mac), bare hex."""
     return re.sub(r"[^0-9a-f]", "", str(value or "").lower())
@@ -355,6 +444,8 @@ class Consoles:
         self.ended = ""            # why the last playing ended, when not by your Stop
         self.stopping = False      # Stop was pressed: the end that follows is yours
         self.duid = psn.new_duid()
+        self.pairing = None        # a game computer being paired: {"key", "name", "stage", "session"}
+        self.pair_result = None    # how the last pairing ended: {"ok", "text"}
         self.data = self._load()
 
     # -------------------------------------------------------------- the file with the keys
@@ -393,9 +484,16 @@ class Consoles:
             for key in keys:
                 f = self.found.get(key, {})
                 c = linked.get(key, {})
-                rows.append({"key": key, "name": f.get("name") or c.get("nickname") or c.get("host") or "PlayStation",
-                             "target": f.get("target") or c.get("target") or "ps5", "host": f.get("host") or c.get("host", ""),
-                             "state": f.get("state", "unseen"), "linked": key in linked})
+                target = f.get("target") or c.get("target") or "ps5"
+                row = {"key": key, "name": f.get("name") or c.get("nickname") or c.get("host") or
+                       ("Game computer" if target == GC else "PlayStation"),
+                       "target": target, "host": f.get("host") or c.get("host", ""),
+                       "state": f.get("state", "unseen"), "linked": key in linked}
+                if target == GC:
+                    row.update({"kind": f.get("kind") or c.get("kind", ""), "system": f.get("system") or c.get("system", ""),
+                                "busyWith": f.get("busy_with", ""), "version": f.get("version", ""),
+                                "canWake": bool(f.get("wake") or c.get("wake"))})
+                rows.append(row)
             release = helper_release()
             command = self.find()
             if command is None:
@@ -423,6 +521,8 @@ class Consoles:
                 "text": self.text,
                 "ended": self.ended,
                 "system": sys.platform,
+                "pairing": {k: self.pairing[k] for k in ("key", "name", "stage")} if self.pairing else None,
+                "pairResult": self.pair_result,
                 "pinWanted": self.pin_wanted is not None,
                 "pinIncorrect": bool(self.pin_wanted and self.pin_wanted.get("incorrect")),
             }
@@ -500,10 +600,18 @@ class Consoles:
             self._done()
         found = {}
         for e in events:
-            if e.get("event") != "console" or e.get("target") not in TARGETS or not clean_host(e.get("host")):
+            host = clean_host(e.get("host"))
+            if e.get("event") == "game_computer" and host and gc_key(e.get("id")):
+                found[gc_key(e.get("id"))] = {
+                    "host": host, "port": clean_port(e.get("port")), "name": str(e.get("name") or "Game computer")[:60],
+                    "target": GC, "id": str(e.get("id"))[:64], "kind": _word(e.get("kind")), "system": _word(e.get("system")),
+                    "version": _word(e.get("version")), "state": e["state"] if e.get("state") in GC_STATES else "ready",
+                    "busy_with": str(e.get("busy_with") or "")[:80], "wake": clean_macs(e.get("wake"))}
                 continue
-            key = console_key(e.get("id")) or clean_host(e.get("host"))
-            found[key] = {"host": clean_host(e.get("host")), "name": str(e.get("name") or "PlayStation")[:60],
+            if e.get("event") != "console" or e.get("target") not in TARGETS or not host:
+                continue
+            key = console_key(e.get("id")) or host
+            found[key] = {"host": host, "name": str(e.get("name") or "PlayStation")[:60],
                           "target": e["target"], "state": e["state"] if e.get("state") in STATES else "unknown"}
         with self.lock:
             if not host:
@@ -512,15 +620,22 @@ class Consoles:
             changed = False
             for key, f in found.items():
                 c = self.data["consoles"].get(key)
-                if c and c.get("host") != f["host"]:
-                    c["host"] = f["host"]  # the console got another address
+                if not c:
+                    continue
+                news = {"host": f["host"]}  # it got another address
+                if f["target"] == GC:
+                    news.update({"port": f["port"], "kind": f["kind"], "system": f["system"]})
+                    if f["wake"]:
+                        news["wake"] = f["wake"]
+                if any(c.get(k) != v for k, v in news.items()):
+                    c.update(news)
                     changed = True
             if changed:
                 self._save()
         self.changed()
         if not found:
-            return {"ok": False, "text": "No console answered. Is it on, or in rest mode with Remote Play allowed, "
-                                         "on this network? Or type its address."}
+            return {"ok": False, "text": "Nothing answered. Is the console on, or in rest mode with Remote Play allowed? "
+                                         "Does the game computer run ControlTogether's service? Or type its address."}
         names = ", ".join(f["name"] for f in found.values())
         return {"ok": True, "text": f"Found: {names}."}
 
@@ -571,7 +686,17 @@ class Consoles:
             f = self.found.get(key, {})
         if not c:
             raise HelperError("unknown", "Link this console first.")
-        return c, f.get("host") or c["host"], f.get("name") or c.get("nickname") or "the console"
+        default = "the game computer" if c.get("target") == GC else "the console"
+        return c, f.get("host") or c["host"], f.get("name") or c.get("nickname") or default
+
+    def _wake_args(self, c: dict, host: str) -> tuple:
+        """The program's arguments and first line for waking: a console's key, or a computer's Wake-on-LAN addresses."""
+        if c.get("target") == GC:
+            macs = clean_macs(c.get("wake"))
+            if not macs:
+                raise HelperError("no_wake", "This game computer gave no address to wake it with: switch it on by hand.")
+            return ["wake", "--target", GC, "--host", host] + [a for m in macs for a in ("--mac", m)], None
+        return ["wake", "--host", host, "--target", c["target"]], {"regist_key": c["regist_key"]}
 
     def wake(self, key: str) -> dict:
         try:
@@ -580,14 +705,15 @@ class Consoles:
         except HelperError as e:
             return {"ok": False, "text": e.text}
         try:
-            run(self._helper(), ["wake", "--host", host, "--target", c["target"]],
-                secret={"regist_key": c["regist_key"]}, timeout=15)
+            args, secret = self._wake_args(c, host)
+            run(self._helper(), args, secret=secret, timeout=15)
         except HelperError as e:
             return {"ok": False, "text": f"{name} did not wake: {explain(e.code, e.text)}"}
         finally:
             self._done()
         self._news(f"{name} is waking up.", "info")
-        return {"ok": True, "text": f"{name} is waking up: it takes 10 to 30 seconds."}
+        return {"ok": True, "text": f"{name} is waking up: it takes 10 to 30 seconds."
+                if c.get("target") != GC else f"{name} is woken: give it a moment to start."}
 
     def forget(self, key: str) -> dict:
         with self.lock:
@@ -597,7 +723,129 @@ class Consoles:
             if gone:
                 self._save()
         self.changed()
-        return {"ok": bool(gone), "text": "Forgotten on this computer. Link it again to play on it." if gone else "Not linked."}
+        again = "Pair it again" if gone and gone.get("target") == GC else "Link it again"
+        return {"ok": bool(gone), "text": f"Forgotten on this computer. {again} to play on it." if gone else "Not linked."}
+
+    # -------------------------------------------------------------- pairing a game computer
+
+    def pair(self, key: str) -> dict:
+        """Starts pairing: the game computer shows a PIN on its own screen, then pair_pin() sends it."""
+        with self.lock:
+            f = self.found.get(key)
+            if self.pairing:
+                return {"ok": False, "text": "Already pairing with " + self.pairing["name"] + "."}
+        if not f or f.get("target") != GC:
+            return {"ok": False, "text": "Find the game computer first."}
+        if f["state"] == "app_only":
+            return {"ok": False, "text": f"Only the ControlTogether app is open on {f['name']}: start its game computer "
+                                         "service there to pair."}
+        try:
+            command = self._helper()
+            self._start("pairing with " + f["name"])
+        except HelperError as e:
+            return {"ok": False, "text": e.text}
+        with self.lock:
+            self.pair_result = None
+            self.pairing = {"key": key, "name": f["name"], "stage": "asking", "found": dict(f)}
+        try:
+            session = PairSession(command, f["host"], f["port"], lambda event: self._pair_event(key, event),
+                                  log_path=self.log_path)
+        except HelperError as e:
+            with self.lock:
+                self.pairing = None
+            self._done()
+            return {"ok": False, "text": e.text}
+        with self.lock:
+            if self.pairing:
+                self.pairing["session"] = session
+        timer = threading.Timer(300, lambda: self._pair_timeout(session))
+        timer.daemon = True  # never holds CryptoPad open when it quits
+        timer.start()
+        self.changed()
+        return {"ok": True, "text": f"Asking {f['name']} to show a PIN…"}
+
+    def pair_pin(self, pin) -> dict:
+        pin = re.sub(r"\s", "", pin) if isinstance(pin, str) else ""
+        with self.lock:
+            pairing = self.pairing
+        if not pairing or pairing["stage"] != "pin" or not pairing.get("session"):
+            return {"ok": False, "text": "No PIN is asked now."}
+        if not re.fullmatch(r"\d{8}", pin):
+            return {"ok": False, "text": f"The PIN is the 8 digits {pairing['name']} shows on its screen."}
+        if not pairing["session"].pin(pin):
+            return {"ok": False, "text": "The pairing is gone: start it again."}
+        with self.lock:
+            pairing["stage"] = "checking"
+        self.changed()
+        return {"ok": True, "text": "Checking the PIN…"}
+
+    def pair_cancel(self) -> dict:
+        with self.lock:
+            pairing = self.pairing
+            if pairing:
+                pairing["cancelled"] = True
+        if pairing and pairing.get("session"):
+            pairing["session"].cancel()
+        return {"ok": True, "text": "Not paired."}
+
+    def _pair_timeout(self, session) -> None:
+        with self.lock:
+            pairing = self.pairing
+        if pairing and pairing.get("session") is session:
+            pairing["timed_out"] = True
+            session.cancel()
+
+    def _pair_event(self, key: str, event: dict) -> None:
+        kind = event.get("event")
+        with self.lock:
+            pairing = self.pairing
+        if not pairing or pairing["key"] != key:
+            return
+        name = pairing["name"]
+        if kind == "pin_shown":
+            with self.lock:
+                pairing["stage"] = "pin"
+            self._news(f"{name} shows a PIN on its screen: enter it here.")
+        elif kind == "paired":
+            got = {k: str(event.get(k) or "") for k in ("id", "app_id", "pair_key")}
+            if not (got["id"] and re.fullmatch(r"[0-9a-fA-F]{8,512}", got["app_id"])
+                    and re.fullmatch(r"[0-9a-fA-F]{16,512}", got["pair_key"])):
+                pairing["result"] = {"ok": False, "text": f"{name} sent no keys CryptoPad can use. Pair again."}
+                return
+            f = pairing["found"]
+            new_key = gc_key(got["id"]) or key
+            with self.lock:
+                self.data["consoles"][new_key] = {
+                    "target": GC, "host": f["host"], "port": f["port"],
+                    "nickname": str(event.get("name") or name)[:60], "kind": f["kind"], "system": f["system"],
+                    "wake": f["wake"], **got, "linked_at": int(time.time())}
+                if new_key != key and key in self.found:
+                    self.found[new_key] = self.found.pop(key)
+                self._save()
+            pairing["result"] = {"ok": True, "text": f"Paired with {name}: it can be played on now."}
+        elif kind == "error":
+            code = str(event.get("code") or "")
+            text = {"wrong_pin": "That PIN was not the one on its screen. Pair again for a new one.",
+                    "refused": f"{name} refused the pairing.",
+                    "timeout": f"{name} waited too long for the PIN. Pair again."}.get(code) or explain(
+                code, str(event.get("message") or "The pairing did not work."))
+            pairing["result"] = {"ok": False, "text": text}
+            if event.get("detail"):
+                self.log(f"Pairing ({code}): {str(event['detail'])[:300]}", "warn")
+        elif kind == "ended":
+            result = pairing.get("result")
+            done = bool(result and result["ok"])
+            if pairing.get("cancelled") and not done:  # yours: whatever the program said about it
+                result = {"ok": False, "text": "Not paired."}
+            elif pairing.get("timed_out") and not done:
+                result = {"ok": False, "text": f"No PIN for {name} came in five minutes. Pair again."}
+            elif not result:
+                result = {"ok": False, "text": f"The pairing with {name} stopped. Pair again."}
+            with self.lock:
+                self.pairing = None
+                self.pair_result = result
+                self.busy = ""
+            self._news(result["text"], "success" if result["ok"] else ("info" if pairing.get("cancelled") else "warn"))
 
     # -------------------------------------------------------------- playing
 
@@ -617,7 +865,11 @@ class Consoles:
             self.quit = self.failure = self.pin_wanted = None
             self.detail = ""
             self.scale = 1.0
-            asleep = self.found.get(key, {}).get("state") == "standby"
+            if c.get("target") == GC:
+                asleep = key not in self.found and bool(clean_macs(c.get("wake")))  # not seen: maybe asleep
+                dualsense = False  # the game computer plugs in an Xbox 360 pad
+            else:
+                asleep = self.found.get(key, {}).get("state") == "standby"
         self._news(f"Waking {name}…" if asleep else f"Connecting to {name}…", status="waking" if asleep else "connecting")
         threading.Thread(target=self._play, args=(command, key, c, host, name, asleep, dualsense),
                          name="console-play", daemon=True).start()
@@ -626,16 +878,20 @@ class Consoles:
     def _play(self, command, key, c, host, name, asleep, dualsense) -> None:
         try:
             if asleep:
-                # Woken, the console refuses the first connections: play tries again for a while by itself
-                run(command, ["wake", "--host", host, "--target", c["target"]], secret={"regist_key": c["regist_key"]},
-                    timeout=15)
-            keys = {k: c[k] for k in ("regist_key", "rp_key", "server_mac", "rp_key_type")}
+                # Woken, it refuses the first connections: play tries again for a while by itself
+                args, secret = self._wake_args(c, host)
+                run(command, args, secret=secret, timeout=15)
+            if c.get("target") == GC:
+                keys = {k: c[k] for k in ("id", "app_id", "pair_key")}
+            else:
+                keys = {k: c[k] for k in ("regist_key", "rp_key", "server_mac", "rp_key_type")}
             with self.lock:
                 if self.status not in ("waking", "connecting"):
                     return  # stopped meanwhile
                 self.session = PlaySession(command, host, c["target"], keys, dualsense,
                                            lambda event: self._event(key, name, event),
-                                           retry=45 if asleep else 20, log_path=self.log_path)
+                                           retry=45 if asleep else 20, log_path=self.log_path,
+                                           port=clean_port(c.get("port")) if c.get("target") == GC else 0)
         except HelperError as e:
             with self.lock:
                 self.playing = ""
@@ -655,7 +911,7 @@ class Consoles:
         elif kind == "connected":
             with self.lock:
                 self.pin_wanted = None
-            self._news(f"Playing on {name}: your controller goes to the console, OBS keeps showing it.", "success",
+            self._news(f"Playing on {name}: your controller goes there, OBS keeps showing it.", "success",
                        status="playing")
         elif kind == "nickname":
             nickname = str(event.get("nickname") or "")[:60]
@@ -677,6 +933,8 @@ class Consoles:
                 self.pin_wanted = {"incorrect": bool(event.get("incorrect"))}
             self._news(f"{name} asks for your passcode." if not event.get("incorrect")
                        else f"{name} did not take that passcode.", "warn")
+        elif kind == "busy":
+            self._news(f"{name} is busy: {event.get('text') or event.get('busy_with') or 'another app plays there'}.", "warn")
         elif kind == "warning":
             if not self.warned:  # one is enough to know; CryptoPad's own lines should never cause it
                 self.warned = True
@@ -774,6 +1032,11 @@ class Consoles:
         elif waiting:
             self._news("Stopped.", status="idle")
         return {"ok": True, "text": "Stopped: the controller is yours alone again."}
+
+
+def _word(v) -> str:
+    """A short plain word from the program (a kind, a system, a version), nothing else."""
+    return re.sub(r"[^A-Za-z0-9._ -]", "", str(v or ""))[:32]
 
 
 def _byte(v) -> int:

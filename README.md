@@ -155,19 +155,25 @@ CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
 ## Play on the console
 
-Plug your controller into the computer, and play on your PS5 or PS4 with it over Remote Play, while
-CryptoPad draws every press in OBS. Only the controller goes to the console. No picture comes back,
-so you watch the TV or your capture card as always. Handy when the controller has to stay on the
-computer, for an overlay of a console game.
+Plug your controller into the computer, and play on your PS5 or PS4 with it over Remote Play, or on a
+ControlTogether game computer, while CryptoPad draws every press in OBS. Only the controller goes
+there. No picture comes back, so you watch the TV or your capture card as always. Handy when the
+controller has to stay on the computer, for an overlay of a console game.
 
-1. **Your PlayStation account**, once: under **Console**, click **Sign in on PlayStation**, sign in
-   on PlayStation's own page, and paste the address your browser ends on. CryptoPad keeps your
-   account's number only, never your password. ControlTogether's account ID works too.
-2. **Link the console**, once: **Find consoles**, then **Link**. Enter the 8 digits the console shows
-   under *Settings › System › Remote Play › Link Device* (PS5) or *Settings › Remote Play Connection
-   Settings › Add Device* (PS4).
-3. **Play**: a console in rest mode is woken first. If the console's user has a passcode, CryptoPad
-   asks for it. **Stop playing** gives the controller back; **Rest mode** sends the console to rest.
+1. **Your PlayStation account**, once, for PlayStations only: under **Console**, click **Sign in on
+   PlayStation**, sign in on PlayStation's own page, and paste the address your browser ends on.
+   CryptoPad keeps your account's number only, never your password. ControlTogether's account ID
+   works too.
+2. **Link it**, once: **Find on this network**, then
+   - a **PlayStation**: **Link**, and enter the 8 digits the console shows under *Settings › System ›
+     Remote Play › Link Device* (PS5) or *Settings › Remote Play Connection Settings › Add Device*
+     (PS4);
+   - a **game computer** (a Steam Machine, Steam Deck or PC running ControlTogether's game computer
+     service): **Pair**, and enter the 8-digit PIN it shows on its own screen. It then lists this
+     computer as "CryptoPad on …", and plugs in a controller of its own for yours.
+3. **Play**: a console in rest mode is woken first, a game computer over Wake-on-LAN when it gave its
+   address. If the console's user has a passcode, CryptoPad asks for it. **Stop playing** gives the
+   controller back; **Rest mode** sends a PlayStation to rest.
 
 Any controller CryptoPad reads works, an Xbox one too: A is Cross, B Circle, X Square, Y Triangle,
 View Share, Menu Options, the Xbox button PS. The console's rumble comes back to your controller, a
@@ -204,8 +210,8 @@ reconnects by itself. Run from the source code, CryptoPad only tells you about i
 - **To PlayStation** (`auth.api.sonyentertainmentnetwork.com`), only when you link your account: the
   code from the address you paste, to learn your account's number. Your password goes to
   PlayStation's own page in your browser, never through CryptoPad.
-- **To your console**, only while you use **Console**: finding it on your network, linking, waking and
-  your controller's input while you play.
+- **To your console or game computer**, only while you use **Console**: finding it on your network,
+  linking or pairing, waking and your controller's input while you play.
 - **Nowhere**: your supporter key (checked on your computer), your controller's input (only to the
   overlay on your own computer or network).
 

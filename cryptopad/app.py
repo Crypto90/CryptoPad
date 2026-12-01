@@ -182,6 +182,7 @@ def main(argv=None) -> int:
             pass
     core.quit.set()
     consoles.stop()  # the console's connection ends with CryptoPad
+    consoles.pair_cancel()
     if stop is not None:
         stop.set()
         process.join(timeout=1.5)

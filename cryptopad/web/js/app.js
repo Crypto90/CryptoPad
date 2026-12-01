@@ -448,11 +448,71 @@ const LINK_HOW = {
   ps5: 'On the PS5, open Settings › System › Remote Play › Link Device, and enter the 8 digits it shows here.',
   ps4: 'On the PS4, open Settings › Remote Play Connection Settings › Add Device, and enter the 8 digits it shows here.',
 };
+const GC_KINDS = { steammachine: 'Steam Machine', steamdeck: 'Steam Deck', pc: 'PC', mac: 'Mac', laptop: 'Laptop' };
+const GC_MARKS = { steammachine: 'STEAM', steamdeck: 'DECK', pc: 'PC', mac: 'MAC', laptop: 'PC' };
+const SYSTEMS = { steamos: 'SteamOS', linux: 'Linux', windows: 'Windows', macos: 'macOS', mac: 'macOS' };
+const titled = (w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : '');
 let linking = null;        // the console whose PIN is asked
 let psnAgain = false;      // signing in with another account
 let endedSeen = '';        // the end of playing you put away
+let pairSeen = '';         // the pairing result already shown
+
+function gcRow(c) {
+  const C = S.console;
+  const idle = C.status === 'idle' && !C.busy;
+  const here = C.playing === c.key && C.status !== 'idle';
+  const kind = GC_KINDS[c.kind] || titled(c.kind) || 'Game computer';
+  const system = SYSTEMS[c.system] || titled(c.system);
+  const stateText = { ready: 'Ready', busy: c.busyWith ? `Busy with ${c.busyWith}` : 'Busy',
+    app_only: 'Only the ControlTogether app is open: start its game computer service there to pair',
+    unseen: 'Not seen just now' }[c.state] || c.state;
+  const actions = [];
+  if (!c.linked) {
+    actions.push(h('button', {
+      class: 'button small primary', type: 'button', text: 'Pair', disabled: !idle || c.state === 'unseen' || c.state === 'app_only',
+      title: 'Pair it once: it shows a PIN on its own screen', onclick: () => consoleAct('pair', { key: c.key }, `Asking ${c.name} to show a PIN…`),
+    }));
+  } else {
+    if (c.state === 'unseen' && c.canWake) {
+      actions.push(h('button', { class: 'button small', type: 'button', text: 'Wake', disabled: !idle,
+        title: 'Wake it over the network (Wake-on-LAN)', onclick: () => consoleAct('wake', { key: c.key }, `Waking ${c.name}…`) }));
+    }
+    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle,
+      title: 'Your controller plays on it', onclick: () => consoleAct('play', { key: c.key }) }));
+    if (!here) actions.push(h('button', { class: 'link-small as-link', type: 'button', text: 'Forget', onclick: () => forgetConsole(c) }));
+  }
+  return h('div', { class: 'console-row' + (here ? ' here' : '') + (c.state === 'app_only' ? ' off-row' : '') },
+    h('span', { class: 'console-mark gc', text: GC_MARKS[c.kind] || 'PC' }),
+    h('div', { class: 'console-info' },
+      h('strong', { text: c.name }),
+      h('span', { class: 'console-kind', text: [kind, system].filter(Boolean).join(' · ') }),
+      h('span', {}, h('span', { class: 'console-state ' + c.state, text: stateText }),
+        c.host ? ' · ' + c.host : '', c.linked ? ' · paired' : '')),
+    h('div', { class: 'console-actions' }, actions));
+}
+
+function renderPairing(C) {
+  const p = C.pairing;
+  $('gc-pair-card').hidden = !p;
+  if (p) {
+    $('gc-pair-title').textContent = `Pair with ${p.name}`;
+    $('gc-pair-text').textContent = { asking: `Asking ${p.name} to show a PIN on its screen…`,
+      pin: `Enter the 8-digit PIN shown on ${p.name}'s screen.`, checking: 'Checking the PIN…' }[p.stage] || '';
+    const asked = p.stage === 'pin';
+    $('gc-pair-pin').disabled = !asked;
+    $('gc-pair-send').disabled = !asked;
+    if (asked && document.activeElement !== $('gc-pair-pin') && !$('gc-pair-pin').value) $('gc-pair-pin').focus();
+  } else $('gc-pair-pin').value = '';
+  const result = C.pairResult ? JSON.stringify(C.pairResult) : '';
+  if (result && result !== pairSeen) {
+    pairSeen = result;
+    $('console-result').textContent = C.pairResult.text;
+    $('console-result').className = 'result ' + (C.pairResult.ok ? 'good' : 'bad');
+  }
+}
 
 function consoleRow(c) {
+  if (c.target === 'gc') return gcRow(c);
   const C = S.console;
   const idle = C.status === 'idle' && !C.busy;
   const here = C.playing === c.key && C.status !== 'idle';
@@ -484,7 +544,8 @@ function consoleRow(c) {
 
 function renderConsoleNow(C) {
   const now = $('console-now');
-  const name = C.playingName || 'the console';
+  const gc = (C.consoles.find((c) => c.key === C.playing) || {}).target === 'gc';
+  const name = C.playingName || (gc ? 'the game computer' : 'the console');
   if (C.status !== 'idle') {
     const playing = C.status === 'playing';
     now.className = 'console-now' + (playing ? ' live' : ' waiting');
@@ -492,11 +553,12 @@ function renderConsoleNow(C) {
       h('div', { class: 'console-now-text' },
         h('h3', {}, playing ? h('span', { class: 'live-dot' }) : h('span', { class: 'spinner' }),
           playing ? `Playing on ${name}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
-        h('p', { text: playing ? 'Your controller plays on the console, and OBS keeps showing it.'
+        h('p', { text: playing ? `Your controller plays on ${gc ? 'it' : 'the console'}, and OBS keeps showing it.`
           : C.pinWanted ? 'The console waits for your passcode, below.'
-          : C.status === 'waking' ? 'A console in rest mode takes 10 to 30 seconds.' : 'This takes a few seconds.' })),
+          : C.status === 'waking' ? (gc ? 'A game computer takes a moment to start.' : 'A console in rest mode takes 10 to 30 seconds.')
+          : 'This takes a few seconds.' })),
       h('div', { class: 'console-now-actions' },
-        playing ? h('button', { class: 'button', type: 'button', text: 'Rest mode', title: 'Put the console into rest mode, and stop',
+        playing && !gc ? h('button', { class: 'button', type: 'button', text: 'Rest mode', title: 'Put the console into rest mode, and stop',
           onclick: () => consoleAct('rest') }) : null,
         h('button', { class: 'button' + (playing ? ' danger' : ''), type: 'button', text: playing ? 'Stop playing' : 'Cancel',
           onclick: () => consoleAct('stop') })));
@@ -530,20 +592,21 @@ function renderConsole() {
   $('psn-card').classList.toggle('off', !C.helper);
   $('consoles-card').classList.toggle('off', !C.helper);
   renderConsoleNow(C);
+  renderPairing(C);
   // The account
   $('psn-login').href = C.loginUrl;
   $('psn-done').hidden = !C.account || psnAgain;
   $('psn-steps').hidden = C.account && !psnAgain;
   $('psn-text').textContent = C.account && !psnAgain
-    ? 'Linked: consoles can be linked to it. Kept on this computer only.'
-    : 'Needed once, to link a console. Sign in on PlayStation\'s page, then paste the address the page ends on.';
+    ? 'Linked: PlayStations can be linked to it. Kept on this computer only.'
+    : 'For PlayStations only, once: sign in on PlayStation\'s page, then paste the address the page ends on. Game computers don\'t need it.';
   // The consoles
   const idle = C.status === 'idle' && !C.busy;
   $('console-find').disabled = !C.helper || !idle;
-  $('console-find').textContent = C.busy.startsWith('looking') ? 'Looking…' : 'Find consoles';
+  $('console-find').textContent = C.busy.startsWith('looking') ? 'Looking…' : 'Find on this network';
   const rows = C.consoles.map(consoleRow);
   $('console-list').replaceChildren(...(rows.length ? rows
-    : [h('p', { class: 'fine', text: 'No consoles yet. Turn the console on, or put it in rest mode, then find it here.' })]));
+    : [h('p', { class: 'fine', text: 'Nothing yet. Turn the console on (or put it in rest mode), or start the game computer, then find it here.' })]));
   // Linking
   if (linking && !C.consoles.some((c) => c.key === linking.key && !c.linked)) linking = null;
   $('console-link-card').hidden = !linking;
@@ -552,7 +615,7 @@ function renderConsole() {
     $('console-link-text').textContent = LINK_HOW[linking.target] || LINK_HOW.ps5;
   }
   const about = $('console-about');
-  about.replaceChildren(`Remote Play comes from controltogether-pad${C.helperVersion ? ' ' + C.helperVersion : ''}, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. `,
+  about.replaceChildren(`The connection comes from controltogether-pad${C.helperVersion ? ' ' + C.helperVersion : ''}, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. `,
     h('a', { href: C.source, target: '_blank', rel: 'noopener', text: 'Its source' }), '.');
 }
 
@@ -583,9 +646,11 @@ function openLink(c) {
 }
 
 async function forgetConsole(c) {
+  const gc = c.target === 'gc';
   const yes = await confirmBox({
     kicker: 'Play on the console', title: `Forget ${c.name}?`, danger: true, yes: 'Forget it',
-    text: 'Its keys leave this computer. To play on it again, link it again with a new PIN from the console.',
+    text: gc ? `Its pairing leaves this computer. To play on it again, pair it again with a new PIN from its screen. ${c.name} lists this computer until you remove it there.`
+      : 'Its keys leave this computer. To play on it again, link it again with a new PIN from the console.',
   });
   if (yes) consoleAct('forget', { key: c.key });
 }
@@ -791,6 +856,13 @@ function wire() {
     $('console-passcode').value = '';
     if (!r.ok) toast(r.text);
   });
+  $('gc-pair-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('/api/console/pair-pin', { pin: $('gc-pair-pin').value });
+    if (!r.ok) toast(r.text);
+    else $('gc-pair-pin').value = '';
+  });
+  $('gc-pair-cancel').addEventListener('click', () => api('/api/console/pair-cancel'));
   $('console-link-cancel').addEventListener('click', () => {
     linking = null;
     renderConsole();
