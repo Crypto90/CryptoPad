@@ -53,7 +53,10 @@ def test_a_session_nobody_answers_ends_with_quit_then_error(tmp_path):
     assert done.wait(30), events
     kinds = [e["event"] for e in events]
     assert kinds[0] == "connecting" and kinds[-3:] == ["quit", "error", "ended"], json.dumps(events)
-    assert events[-3]["reason"] == events[-2]["code"] == "session_request_failed"
+    # The real controltogether-pad reports whichever fits: a refused TCP connection to a console
+    # that is off is "connection_refused"; a reachable console that declines is "session_request_failed".
+    assert events[-3]["reason"] == events[-2]["code"]
+    assert events[-2]["code"] in ("session_request_failed", "connection_refused")
     assert events[-1]["exit"] == 1
     assert (tmp_path / "pad.log").read_text().strip()
 
