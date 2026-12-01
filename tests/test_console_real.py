@@ -25,7 +25,10 @@ def test_its_version_speaks_protocol_1():
 
 
 def test_discover_on_this_computer_finds_nothing():
-    assert console.run(COMMAND, ["discover", "--host", "127.0.0.1", "--timeout-ms", "600"]) == [{"event": "done"}]
+    events = console.run(COMMAND, ["discover", "--host", "127.0.0.1", "--timeout-ms", "600"])
+    # On a Mac the helper may add a Local Network privacy warning before it finishes; nothing answers.
+    assert all(e.get("code") == "local_network" for e in events if e.get("event") == "warning")
+    assert [e for e in events if e.get("event") != "warning"] == [{"event": "done"}]
 
 
 def test_a_wrong_first_line_and_a_failed_registration():
