@@ -10,7 +10,7 @@
 [![Release](https://img.shields.io/github/v/release/Crypto90/CryptoPad?style=for-the-badge&color=00d2ff&logo=github)](https://github.com/Crypto90/CryptoPad/releases/latest)
 [![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-a77bff?style=for-the-badge)](#download)
 [![Build](https://img.shields.io/github/actions/workflow/status/Crypto90/CryptoPad/build.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/Crypto90/CryptoPad/actions)
-[![MIT](https://img.shields.io/badge/Licence-MIT-10b981?style=for-the-badge)](./LICENSE)
+[![AGPL 3.0](https://img.shields.io/badge/Licence-AGPL%203.0-10b981?style=for-the-badge)](./LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Support-Ko--fi-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/crypto90)
 
 [Download](#download) · [Skins](#controller-skins) · [OBS setup](#add-it-to-obs) · [Console](#play-on-the-console) · [Updates](#updates) · [Privacy](#what-goes-where) · [Build](#build-it-yourself)
@@ -274,11 +274,14 @@ two made-up consoles that never touches the network (PIN `12345678`).
 
 ## Licence
 
-CryptoPad's code is under the [MIT licence](./LICENSE). The controller pictures keep their own notice
+CryptoPad's code is under the [GNU Affero General Public License 3.0](./LICENSE), as ControlTogether's,
+from 0.3.4 on (copies of 0.3.3 and before keep the MIT licence they came with): change it and share it, and
+whoever runs a changed CryptoPad for others, also as a service on the web, offers them its source. The
+controller pictures keep their own notice
 ([`cryptopad/web/pad/NOTICE.md`](./cryptopad/web/pad/NOTICE.md): vectorised DualSense and DualShock 4
 designs © CrazyGrape 2021, CC BY 3.0 US). The general designs of the controllers and their logos
 belong to Sony Interactive Entertainment and Microsoft. The controller skins are the project's
-artwork, downloaded at run time and licensed by the text inside each file, not by the MIT licence.
+artwork, downloaded at run time and licensed by the text inside each file, not by CryptoPad's licence.
 
 **controltogether-pad**, the Remote Play program CryptoPad's builds carry, is not part of CryptoPad's
 code. It is a separate program from ControlTogether under the GNU AGPL 3.0 (with an OpenSSL

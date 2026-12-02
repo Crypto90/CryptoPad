@@ -11,7 +11,7 @@ with open("cryptopad/__init__.py", encoding="utf-8") as f:
     VERSION = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
 
 PUBLISHER = "GamerNova.net"  # shown as the publisher ("Herausgeber") by Windows, as ControlTogether's
-COPYRIGHT = "MIT licence. (c) 2025-2026 Crypto90, GamerNova.net"
+COPYRIGHT = "GNU AGPL 3.0. (c) 2025-2026 Crypto90, GamerNova.net"
 
 hidden = ["cryptography.hazmat.primitives.asymmetric.ed25519", "pygame._sdl2.controller"]
 hidden += collect_submodules("webview.platforms") if sys.platform != "linux" else []

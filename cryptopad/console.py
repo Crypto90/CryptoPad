@@ -7,7 +7,7 @@ in OBS as before.
 
 CryptoPad does not speak Remote Play itself. It starts **controltogether-pad**, a separate program
 from ControlTogether (AGPL-3.0, https://github.com/Crypto90/ControlTogether), and talks to it over
-standard input and output, one JSON object a line. CryptoPad is MIT and links none of its code; it
+standard input and output, one JSON object a line. CryptoPad links none of its code; it
 runs the program as it would run any other. The program's interface:
 
 - ``discover [--host IP] [--timeout-ms N]`` prints ``console`` lines, then ``done``.

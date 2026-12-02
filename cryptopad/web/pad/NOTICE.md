@@ -1,7 +1,7 @@
 # Controller pictures
 
 The pictures in this folder are the skins of **CryptoPad** by Crypto90,
-https://github.com/Crypto90/CryptoPad, MIT licence: the same ones the app uses
+https://github.com/Crypto90/CryptoPad, GNU AGPL 3.0 from CryptoPad 0.3.4 on (MIT up to 0.3.3): the same ones the app uses
 for the display on the game picture and for the OBS overlay
 (`gui/res/overlay/cryptopad`).
 
