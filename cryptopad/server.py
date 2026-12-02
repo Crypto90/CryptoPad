@@ -14,6 +14,7 @@ import datetime
 import json
 import os
 import queue
+import re
 import secrets
 import threading
 import time
@@ -22,9 +23,9 @@ from functools import wraps
 from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 from . import VERSION, keys, paths, skinfile
-from .gamepad import IDLE, demo_state
-from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name,
-                       shape_of_colour)
+from .gamepad import IDLE, clean_map, demo_state
+from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, clean_pad_maps, colour_for,
+                       colour_name, shape_of_colour)
 
 LOCAL_ADDRESSES = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
@@ -94,14 +95,36 @@ class Core:
         self.pad = state
         if self.consoles is not None:
             self.consoles.feed(state)  # the controller you hold, never the demo
-        if before.get("connected") != state.get("connected") or before.get("name") != state.get("name"):
-            if state.get("connected"):
-                self.log(f"Controller connected: {state.get('name')}", "success")
-            elif before.get("connected"):
-                self.log("Controller disconnected.", "warn")
-            self.hub.publish("state", {})
+        was = {d["id"]: d for d in before.get("devices") or []}
+        now = {d["id"]: d for d in state.get("devices") or []}
+        for i, d in now.items():
+            if i not in was:
+                self.log_connected(d)
+        for i, d in was.items():
+            if i not in now:
+                self.log(f"Controller disconnected: {d['name']}", "warn")
+        if was != now or any(before.get(k) != state.get(k) for k in ("connected", "device", "chosen")):
+            self.hub.publish("state", {})  # the panel's controller card: another one in use, a new map
         if not self.demo:
             self.hub.publish("pad", self.shown_pad())
+
+    def log_connected(self, d: dict) -> None:
+        if d.get("how") == "guess":
+            self.log(f"Controller connected: {d['name']}. CryptoPad doesn't know its layout and guesses its "
+                     "buttons: if they don't match, map them under Setup.", "warn")
+        elif d.get("how") == "own":
+            self.log(f"Controller connected: {d['name']}, with your own buttons", "success")
+        else:
+            self.log(f"Controller connected: {d['name']}", "success")
+
+    def take_event(self, event: dict) -> None:
+        """From the input process: the control the Map buttons asked for, heard; the raw numbers."""
+        if event.get("event") in ("captured", "raw", "mapping"):
+            self.hub.publish(event["event"], {k: v for k, v in event.items() if k != "event"})
+
+    def pad_maps(self) -> dict:
+        """Your own buttons for the input process: {guid: {control: binding}}."""
+        return {guid: entry["map"] for guid, entry in self.settings.get("pad_maps").items()}
 
     def shown_pad(self) -> dict:
         if self.demo:
@@ -164,7 +187,7 @@ class Core:
             "look": s.get("look"),
             "hideIdle": bool(s.get("hide_idle")),
             "demo": self.demo,
-            "pad": {k: self.pad.get(k) for k in ("connected", "name", "kind", "device", "devices")},
+            "pad": {k: self.pad.get(k) for k in ("connected", "name", "kind", "device", "chosen", "devices")},
             "error": self.error,
             "colours": clean_colours(s.get("colours")),
             "colourNow": {shape: dict(zip(("folder", "follows"), colour_for(shape, s.get("colours"))))
@@ -333,8 +356,67 @@ def create_app(core: Core) -> Flask:
             core.hub.publish("state", {})
             if not core.demo:
                 core.hub.publish("pad", core.shown_pad())
-        if "device" in data and core.commands is not None:
-            core.commands.put({"choose": data["device"]})
+        device = data.get("device", False)
+        if (device is None or (isinstance(device, int) and not isinstance(device, bool))) and core.commands is not None:
+            core.commands.put({"choose": device})  # None: the controller in use
+        return jsonify({"ok": True})
+
+    # -------------------------------------------------------------- your controller: Map buttons
+
+    def reader_running():
+        if core.commands is None:
+            abort(503)
+        return core.commands
+
+    @app.post("/api/pad/map")
+    @local_only
+    def pad_map():
+        """The Map buttons, step by step: start on a controller, listen for one control, end."""
+        data = body()
+        commands = reader_running()
+        step = data.get("step")
+        if step == "start":
+            device = data.get("device")
+            commands.put({"map_start": device if isinstance(device, int) and not isinstance(device, bool) else None})
+        elif step == "listen" and data.get("want") in ("button", "trigger", "stick"):
+            commands.put({"capture": data["want"]})
+        elif step == "end":
+            commands.put({"map_end": True})
+        else:
+            return jsonify({"ok": False}), 400
+        return jsonify({"ok": True})
+
+    @app.post("/api/pad/save")
+    @local_only
+    def pad_save():
+        """Your own buttons for a controller (by its GUID, so for each one of that model), or forgets them."""
+        data = body()
+        guid = data.get("guid")
+        if not (isinstance(guid, str) and re.fullmatch(r"[0-9a-f]{32}", guid)):
+            return jsonify({"ok": False, "text": "Which controller?"}), 400
+        maps = core.settings.get("pad_maps")
+        name = str(data.get("name") or "")[:80] or (maps.get(guid) or {}).get("name") or "the controller"
+        maps.pop(guid, None)  # the newest last: past fifty controllers the oldest go
+        if data.get("forget"):
+            text = f"{name}: its standard buttons again."
+        else:
+            mapped = clean_map(data.get("map"))
+            if not mapped:
+                return jsonify({"ok": False, "text": "No button was mapped."}), 400
+            maps[guid] = {"name": name, "map": mapped}
+            text = f"{name}: your own buttons are saved."
+        core.settings.update(pad_maps=clean_pad_maps(maps))
+        if core.commands is not None:
+            core.commands.put({"maps": core.pad_maps()})
+        core.log(text, "success")
+        core.hub.publish("state", {})
+        return jsonify({"ok": True, "text": text})
+
+    @app.post("/api/pad/raw")
+    @local_only
+    def pad_raw():
+        """The raw numbers of the controller in use, for a few seconds (the panel asks again while it shows them)."""
+        reader_running().put({"raw": bool(body().get("on"))})
         return jsonify({"ok": True})
 
     # -------------------------------------------------------------- playing on the console

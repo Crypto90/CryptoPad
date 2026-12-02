@@ -1,6 +1,6 @@
 // CryptoPad's panel: your controller on the stage, the free colours, the skins, purchases, OBS.
 
-import { Pad, SHAPE_NAMES, fetchDrawing, listen, shapeFor } from './pad.js';
+import { BITS, Pad, SHAPE_NAMES, fetchDrawing, listen, shapeFor } from './pad.js';
 
 const TOKEN = document.querySelector('meta[name="cryptopad-token"]').content;
 const $ = (id) => document.getElementById(id);
@@ -689,12 +689,295 @@ function renderObs() {
   if (S.urls.lan) $('url-lan').textContent = S.urls.lan;
   $('hide-idle').checked = S.hideIdle;
   $('demo').checked = S.demo;
+  renderPadCard();
+}
+
+// ------------------------------------------------------------------ your controller: its layout, Map buttons
+
+const HOW = {
+  sdl: { pill: 'Known layout', cls: 'pill-free',
+    text: 'CryptoPad knows this controller\'s buttons. If one still shows wrong in the picture, map them yourself.' },
+  own: { pill: 'Your own buttons', cls: 'pill-own',
+    text: 'Read with the buttons you mapped, for every controller of this model. Map them again, or go back to the standard ones.' },
+  guess: { pill: 'Layout guessed', cls: 'pill-warn',
+    text: 'CryptoPad doesn\'t know this controller, so it guesses where its buttons are. If the picture doesn\'t follow what you press, map its buttons once: CryptoPad remembers them for this controller.' },
+};
+
+/** The controller shown (S.pad.device) with its layout: {id, name, guid, how, counts}, or null. */
+function padInUse() {
+  const p = S && S.pad;
+  return p && p.devices ? p.devices.find((d) => d.id === p.device) || null : null;
+}
+
+function renderPadCard() {
+  const d = padInUse();
   const devices = (S.pad && S.pad.devices) || [];
-  $('devices-card').hidden = devices.length < 2;
-  if (devices.length > 1) {
-    const sel = $('device');
-    sel.replaceChildren(...devices.map((d) => h('option', { value: String(d.id), text: d.name, selected: d.id === S.pad.device })));
+  const how = d ? HOW[d.how] || HOW.sdl : null;
+  $('pad-card-name').textContent = d ? d.name : 'No controller connected';
+  $('pad-card-pill').hidden = !how;
+  if (how) {
+    $('pad-card-pill').textContent = how.pill;
+    $('pad-card-pill').className = 'pill ' + how.cls;
   }
+  $('pad-card-text').textContent = how ? how.text
+    : 'Connect one by cable, Bluetooth or its own receiver. If CryptoPad doesn\'t see it, try its other mode (many controllers switch between Xbox and other modes).';
+  $('map-open').disabled = !d;
+  $('map-open').classList.toggle('primary', !!d && d.how === 'guess');
+  $('map-forget').hidden = !d || d.how !== 'own';
+  $('raw-toggle').disabled = !d;
+  $('setup-badge').hidden = !d || d.how !== 'guess';
+  $('device-row').hidden = devices.length < 2;
+  if (devices.length > 1) {
+    const count = {};
+    for (const x of devices) count[x.name] = (count[x.name] || 0) + 1;
+    const seen = {};
+    const label = (x) => (count[x.name] > 1 ? `${x.name} (${(seen[x.name] = (seen[x.name] || 0) + 1)})` : x.name);
+    const chosen = S.pad.chosen;
+    $('device').replaceChildren(
+      h('option', { value: '', text: d ? `The one in use: ${d.name}` : 'The one in use', selected: chosen === null || chosen === undefined }),
+      ...devices.map((x) => h('option', { value: String(x.id), text: label(x), selected: x.id === chosen })));
+  }
+  if (!d && !$('raw').hidden) showRaw(false);
+}
+
+// What CryptoPad hears from the controller in use: its buttons, axes and hats by number
+let rawTimer = 0;
+let rawRest = null; // the first numbers seen: a trigger resting at -1 is at rest, not pressed
+function showRaw(on) {
+  rawRest = null;
+  $('raw').hidden = !on;
+  $('raw-toggle').setAttribute('aria-expanded', on ? 'true' : 'false');
+  $('raw-toggle').classList.toggle('on', on);
+  clearInterval(rawTimer);
+  rawTimer = 0;
+  if (on) {
+    $('raw-grid').replaceChildren(h('span', { class: 'raw-wait', text: 'Press something on the controller…' }));
+    api('/api/pad/raw', { on: true });
+    rawTimer = setInterval(() => api('/api/pad/raw', { on: true }), 4000); // the input process stops after 6 s unasked
+  } else {
+    api('/api/pad/raw', { on: false });
+  }
+}
+
+const HAT_NAMES = { '0,1': 'up', '1,1': 'up right', '1,0': 'right', '1,-1': 'down right', '0,-1': 'down',
+  '-1,-1': 'down left', '-1,0': 'left', '-1,1': 'up left' };
+
+function renderRaw(e) {
+  if ($('raw').hidden) return;
+  const d = padInUse();
+  if (!d || e.device !== d.id) return;
+  $('raw-guid').textContent = e.guid;
+  const r = e.raw;
+  if (!rawRest || rawRest.device !== e.device) rawRest = { device: e.device, a: r.a.slice() };
+  const pressed = new Set(r.b);
+  const buttons = Array.from({ length: d.counts[0] }, (_, i) => h('span', { class: 'raw-b' + (pressed.has(i) ? ' on' : ''), text: String(i) }));
+  const axes = r.a.map((v, i) => {
+    const bar = h('span', { class: 'raw-bar' }, h('span', { style: { left: `${50 + Math.min(0, v) * 50}%`, width: `${Math.min(1, Math.abs(v)) * 50}%` } }));
+    return h('span', { class: 'raw-a' + (Math.abs(v - (rawRest.a[i] || 0)) > 0.5 ? ' on' : '') }, h('b', { text: String(i) }), bar, h('em', { text: v.toFixed(2) }));
+  });
+  const hats = r.h.map((xy, i) => h('span', { class: 'raw-h' + (HAT_NAMES[xy.join(',')] ? ' on' : '') },
+    h('b', { text: 'Hat ' + i }), h('em', { text: HAT_NAMES[xy.join(',')] || 'centre' })));
+  const group = (title, items) => (items.length ? h('div', { class: 'raw-group' }, h('span', { class: 'raw-title', text: title }), h('div', { class: 'raw-items' }, ...items)) : '');
+  $('raw-grid').replaceChildren(...[group('Buttons', buttons), group('Axes', axes), group('Hats', hats)].filter(Boolean));
+}
+
+/** The Map buttons' steps: each control of the picture by its place, and what it is called on each controller. */
+const MAP_STEPS = [
+  { c: 'cross', want: 'button', title: 'The bottom face button', ps: 'Cross ✕', xb: 'A' },
+  { c: 'circle', want: 'button', title: 'The right face button', ps: 'Circle ○', xb: 'B' },
+  { c: 'square', want: 'button', title: 'The left face button', ps: 'Square □', xb: 'X' },
+  { c: 'triangle', want: 'button', title: 'The top face button', ps: 'Triangle △', xb: 'Y' },
+  { c: 'up', want: 'button', title: 'D-pad up' },
+  { c: 'down', want: 'button', title: 'D-pad down' },
+  { c: 'left', want: 'button', title: 'D-pad left' },
+  { c: 'right', want: 'button', title: 'D-pad right' },
+  { c: 'l1', want: 'button', title: 'The left shoulder button', ps: 'L1', xb: 'LB' },
+  { c: 'r1', want: 'button', title: 'The right shoulder button', ps: 'R1', xb: 'RB' },
+  { c: 'l2', want: 'trigger', title: 'The left trigger', ps: 'L2', xb: 'LT', hint: 'Pull it all the way, then let go.' },
+  { c: 'r2', want: 'trigger', title: 'The right trigger', ps: 'R2', xb: 'RT', hint: 'Pull it all the way, then let go.' },
+  { c: 'lx', want: 'stick', title: 'Left stick: push it right', hint: 'All the way, then let go.' },
+  { c: 'ly', want: 'stick', title: 'Left stick: push it down', hint: 'All the way, then let go.' },
+  { c: 'rx', want: 'stick', title: 'Right stick: push it right', hint: 'All the way, then let go.' },
+  { c: 'ry', want: 'stick', title: 'Right stick: push it down', hint: 'All the way, then let go.' },
+  { c: 'l3', want: 'button', title: 'Press the left stick in', ps: 'L3', xb: 'LS' },
+  { c: 'r3', want: 'button', title: 'Press the right stick in', ps: 'R3', xb: 'RS' },
+  { c: 'share', want: 'button', title: 'The left middle button', ps: 'Create (Share on a PS4)', xb: 'View' },
+  { c: 'options', want: 'button', title: 'The right middle button', ps: 'Options', xb: 'Menu' },
+  { c: 'home', want: 'button', title: 'The home button', ps: 'PS button', xb: 'Xbox button', hint: 'If your computer opens something of its own on it, close that and Skip.' },
+  { c: 'touchpad', want: 'button', title: 'The touchpad: press it down', ps: 'Touchpad', hint: 'Only PlayStation controllers have one: Skip if yours has none.' },
+];
+
+/** The picture's state with one control lit: a button pressed, a trigger pulled, a stick pushed. */
+function litState(c) {
+  const p = { buttons: 0, l2: 0, r2: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
+  if (BITS[c]) p.buttons = BITS[c];
+  else if (c === 'l2' || c === 'r2') p[c] = 255;
+  else p[c] = 32767;
+  return p;
+}
+
+function bindingName(b) {
+  let m = /^b(\d+)$/.exec(b);
+  if (m) return 'button ' + m[1];
+  m = /^h(\d+)\.(\d)$/.exec(b);
+  if (m) return `hat ${m[1]} ${{ 1: 'up', 2: 'right', 4: 'down', 8: 'left' }[m[2]]}`;
+  m = /^([+-]?)a(\d+)(~?)$/.exec(b);
+  if (m) return `axis ${m[2]}` + (m[1] === '+' ? ' (plus)' : m[1] === '-' ? ' (minus)' : '');
+  return b;
+}
+
+const mapper = { open: false, device: null, guid: '', name: '', step: 0, map: {}, pad: null, pulse: 0, advance: 0, shape: 'ds' };
+
+function controlName(step) {
+  return MAP_STEPS.find((s) => s.c === step).ps || MAP_STEPS.find((s) => s.c === step).title;
+}
+
+async function openMapper() {
+  const d = padInUse();
+  if (!d) return;
+  if (!$('raw').hidden) showRaw(false);
+  Object.assign(mapper, { open: true, device: d.id, guid: d.guid, name: d.name, step: 0, map: {}, pad: null });
+  mapper.shape = shapeNow();
+  $('map-pad-name').textContent = ' · ' + d.name;
+  $('map-pic').replaceChildren();
+  showMapStep();
+  $('map-dialog').showModal();
+  const drawing = await fetchDrawing(mapper.shape, S.look);
+  if (!mapper.open) return;
+  mapper.pad = new Pad(drawing);
+  $('map-pic').replaceChildren(mapper.pad.el);
+  mapper.pad.fit($('map-pic').clientWidth - 28, $('map-pic').clientHeight - 24);
+  showMapStep();
+}
+
+function endMapper() {
+  if (!mapper.open) return;
+  mapper.open = false;
+  clearInterval(mapper.pulse);
+  clearTimeout(mapper.advance);
+  api('/api/pad/map', { step: 'end' });
+  if ($('map-dialog').open) $('map-dialog').close();
+}
+
+function showMapStep() {
+  clearInterval(mapper.pulse);
+  clearTimeout(mapper.advance);
+  const n = MAP_STEPS.length;
+  const i = mapper.step;
+  const done = Object.keys(mapper.map).length;
+  $('map-heard').textContent = '';
+  $('map-heard').className = 'map-heard';
+  $('map-back').hidden = i === 0;
+  $('map-skip').hidden = i === 0 || i > n;
+  $('map-next').hidden = i > 0 && i <= n;
+  $('map-bar').style.width = Math.round((Math.min(i, n) / n) * 100) + '%';
+  if (i === 0) {
+    $('map-count').textContent = `${n} steps, about a minute`;
+    $('map-title').textContent = 'Show CryptoPad your buttons';
+    $('map-names').textContent = '';
+    $('map-hint').textContent = 'One control lights up at a time: press it on your controller once, and CryptoPad goes on by itself. Skip any your controller doesn\'t have. Leave the controller untouched for now, then Start.';
+    $('map-next').textContent = 'Start';
+    if (mapper.pad) mapper.pad.update(null);
+    return;
+  }
+  if (i > n) {
+    $('map-count').textContent = 'Done';
+    $('map-title').textContent = done ? `${done} of ${n} mapped` : 'Nothing was mapped';
+    $('map-names').textContent = '';
+    const skipped = n - done;
+    $('map-hint').textContent = done
+      ? 'Save them, and CryptoPad reads every controller of this model this way, now and next time.'
+        + (skipped ? ` The ${skipped === 1 ? 'one' : skipped} you skipped ${skipped === 1 ? 'stays' : 'stay'} still in the picture.` : '')
+        + ' Map buttons again any time, or go back to the standard ones.'
+      : 'Go back, or Cancel: the controller stays as it was.';
+    $('map-next').textContent = 'Save';
+    $('map-next').disabled = !done;
+    if (mapper.pad) mapper.pad.update(null);
+    return;
+  }
+  const step = MAP_STEPS[i - 1];
+  $('map-next').disabled = false;
+  $('map-count').textContent = `Step ${i} of ${n}`;
+  $('map-title').textContent = step.title;
+  $('map-names').textContent = step.ps && step.xb ? `${step.ps} on a PlayStation controller, ${step.xb} on an Xbox one`
+    : step.ps ? `${step.ps} on a PlayStation controller` : '';
+  $('map-hint').textContent = step.hint || 'Press it once.';
+  if (mapper.pad) {
+    let lit = true;
+    mapper.pad.update(litState(step.c));
+    mapper.pulse = setInterval(() => {
+      lit = !lit;
+      if (mapper.pad) mapper.pad.update(lit ? litState(step.c) : null);
+    }, 520);
+  }
+  api('/api/pad/map', { step: 'listen', want: step.want });
+}
+
+function heard(e) {
+  if (!mapper.open || e.device !== mapper.device) return;
+  const i = mapper.step;
+  if (i < 1 || i > MAP_STEPS.length) return;
+  const step = MAP_STEPS[i - 1];
+  const taken = Object.entries(mapper.map).find(([c, b]) => b === e.binding && c !== step.c);
+  if (taken) {
+    $('map-heard').textContent = `That one (${bindingName(e.binding)}) is already ${controlName(taken[0])}. Press another, or Skip.`;
+    $('map-heard').className = 'map-heard bad';
+    api('/api/pad/map', { step: 'listen', want: step.want });
+    return;
+  }
+  mapper.map[step.c] = e.binding;
+  $('map-heard').textContent = 'Heard: ' + bindingName(e.binding);
+  $('map-heard').className = 'map-heard good';
+  clearInterval(mapper.pulse);
+  if (mapper.pad) mapper.pad.update(litState(step.c));
+  mapper.advance = setTimeout(() => {
+    mapper.step += 1;
+    showMapStep();
+  }, 450);
+}
+
+async function saveMapper() {
+  const r = await api('/api/pad/save', { guid: mapper.guid, name: mapper.name, map: mapper.map });
+  endMapper();
+  toast(r.text || (r.ok ? 'Saved.' : 'Not saved.'));
+}
+
+function wireMapper() {
+  $('map-open').addEventListener('click', openMapper);
+  $('map-next').addEventListener('click', async () => {
+    if (mapper.step === 0) {
+      await api('/api/pad/map', { step: 'start', device: mapper.device }); // the controller untouched now: its rest
+      mapper.step = 1;
+      showMapStep();
+    } else if (mapper.step > MAP_STEPS.length) {
+      saveMapper();
+    }
+  });
+  $('map-skip').addEventListener('click', () => {
+    delete mapper.map[MAP_STEPS[mapper.step - 1].c];
+    mapper.step += 1;
+    showMapStep();
+  });
+  $('map-back').addEventListener('click', () => {
+    mapper.step = Math.max(0, mapper.step - 1); // back to the start: Start takes the controller's rest again
+    if (mapper.step > 0) delete mapper.map[MAP_STEPS[mapper.step - 1].c];
+    showMapStep();
+  });
+  $('map-cancel').addEventListener('click', endMapper);
+  $('map-dialog').addEventListener('close', endMapper);
+  $('map-forget').addEventListener('click', async () => {
+    const d = padInUse();
+    if (!d) return;
+    const yes = await confirmBox({
+      kicker: 'Your controller', title: 'Back to the standard buttons?', yes: 'Standard buttons',
+      text: `CryptoPad forgets the buttons you mapped for ${d.name} and reads it as it did before.`,
+    });
+    if (!yes) return;
+    const r = await api('/api/pad/save', { guid: d.guid, forget: true });
+    toast(r.text);
+  });
+  $('raw-toggle').addEventListener('click', () => showRaw($('raw').hidden));
+  $('raw-copy').addEventListener('click', () => copy($('raw-guid').textContent));
 }
 
 // ------------------------------------------------------------------ updates
@@ -846,7 +1129,8 @@ function wire() {
   }
   $('demo').addEventListener('change', (e) => api('/api/settings', { demo: e.target.checked }));
   $('hide-idle').addEventListener('change', (e) => api('/api/settings', { hideIdle: e.target.checked }));
-  $('device').addEventListener('change', (e) => api('/api/settings', { device: Number(e.target.value) }));
+  $('device').addEventListener('change', (e) => api('/api/settings', { device: e.target.value === '' ? null : Number(e.target.value) }));
+  wireMapper();
   $('copy-top').addEventListener('click', () => copy(S.urls.local));
   for (const b of document.querySelectorAll('[data-copy]')) b.addEventListener('click', () => copy($(b.dataset.copy).textContent));
   $('activity-toggle').addEventListener('click', () => {
@@ -957,5 +1241,15 @@ listen({
   state: reload,
   look: reload,
   log: addLog,
+  captured: heard,
+  raw: renderRaw,
+  mapping(e) {
+    // The controller being mapped went away
+    if (mapper.open && mapper.step > 0 && e.device === null) {
+      $('map-heard').textContent = 'The controller was disconnected. Connect it again and start over.';
+      $('map-heard').className = 'map-heard bad';
+      clearInterval(mapper.pulse);
+    }
+  },
 });
 load();

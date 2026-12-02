@@ -75,7 +75,7 @@
         <button type="button" role="tab" data-tab="skins">Skins <span class="tab-badge" id="skins-badge" hidden></span></button>
         <button type="button" role="tab" data-tab="purchases">Supporter &amp; purchases</button>
         <button type="button" role="tab" data-tab="console">Console <span class="tab-badge live" id="console-badge" hidden>Live</span></button>
-        <button type="button" role="tab" data-tab="obs">Setup</button>
+        <button type="button" role="tab" data-tab="obs">Setup <span class="tab-badge warn" id="setup-badge" hidden>Buttons</span></button>
       </nav>
 
       <div class="panel" data-panel="colours" role="tabpanel">
@@ -254,18 +254,35 @@
           <p>For a second streaming computer on the same network, use this address there:</p>
           <div class="url-row"><code id="url-lan"></code><button type="button" class="button small" data-copy="url-lan">Copy</button></div>
         </div>
+        <div class="card pad-card" id="pad-card">
+          <div class="pad-card-head">
+            <div>
+              <h3>Your controller</h3>
+              <p class="pad-card-name" id="pad-card-name"></p>
+            </div>
+            <span class="pill" id="pad-card-pill" hidden></span>
+          </div>
+          <p id="pad-card-text"></p>
+          <div class="row spread pad-card-device" id="device-row" hidden>
+            <p>More than one is connected. OBS shows</p>
+            <select id="device" aria-label="The controller OBS shows"></select>
+          </div>
+          <div class="row pad-card-actions">
+            <button type="button" class="button" id="map-open">Map buttons</button>
+            <button type="button" class="button ghost" id="map-forget" hidden>Standard buttons</button>
+            <button type="button" class="button ghost" id="raw-toggle" aria-expanded="false" aria-controls="raw">What CryptoPad hears</button>
+          </div>
+          <div class="raw" id="raw" hidden>
+            <div class="raw-grid" id="raw-grid"></div>
+            <p class="fine raw-id">Controller ID <code id="raw-guid"></code> <button type="button" class="button small ghost" id="raw-copy">Copy</button>
+              <span>Send it along when you ask for help with a controller.</span></p>
+          </div>
+        </div>
         <div class="card">
           <h3>Hide while no controller is connected</h3>
           <div class="row spread">
             <p>The controller fades out when you put it away, and back in when you pick it up.</p>
             <label class="switch"><input type="checkbox" id="hide-idle"><span class="switch-track"><span class="switch-thumb"></span></span></label>
-          </div>
-        </div>
-        <div class="card" id="devices-card" hidden>
-          <h3>Controller shown</h3>
-          <div class="row spread">
-            <p>More than one controller is connected. Choose the one OBS shows.</p>
-            <select id="device" aria-label="Controller shown"></select>
           </div>
         </div>
         <div class="card">
@@ -328,6 +345,31 @@
       <div class="row end">
         <button value="no" class="button" id="weekly-no">Not now</button>
         <button value="yes" class="button primary" id="weekly-yes">Try it on</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="map-dialog" aria-labelledby="map-title">
+    <form method="dialog">
+      <p class="dialog-kicker">Map buttons<span id="map-pad-name"></span></p>
+      <div class="map-body">
+        <div class="map-pic" id="map-pic"></div>
+        <div class="map-side">
+          <div class="map-progress" aria-hidden="true"><span id="map-bar"></span></div>
+          <p class="map-count" id="map-count"></p>
+          <h3 id="map-title"></h3>
+          <p class="map-names" id="map-names"></p>
+          <p class="map-hint" id="map-hint"></p>
+          <p class="map-heard" id="map-heard" aria-live="polite"></p>
+        </div>
+      </div>
+      <div class="row spread map-actions">
+        <button type="button" class="button ghost" id="map-back">Back</button>
+        <div class="row">
+          <button type="button" class="button" id="map-skip">Skip</button>
+          <button type="button" class="button" id="map-cancel">Cancel</button>
+          <button type="button" class="button primary" id="map-next">Start</button>
+        </div>
       </div>
     </form>
   </dialog>

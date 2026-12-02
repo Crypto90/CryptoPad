@@ -25,10 +25,11 @@ CryptoPad shows the controller in your hands in an OBS browser source: every but
 as far as you pull them, the sticks where you hold them. It runs on the computer you play on; OBS can
 be on the same one or on a second streaming computer.
 
-- **Any controller.** DualSense, DualShock 4, Xbox, Switch Pro and hundreds more, by SDL's controller
-  database: the buttons come out right on any drawing. **Automatic** draws the controller you hold
-  (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox controller as the Xbox
-  one), or choose PS5, PS4 or Xbox for good.
+- **Any controller.** DualSense, DualShock 4, Xbox, Switch Pro and a few thousand more, by SDL's
+  controller database and the community's list that comes with CryptoPad: the buttons come out right
+  on any drawing. One nobody knows you map yourself, once (**Map buttons**). **Automatic** draws the
+  controller you hold (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox
+  controller as the Xbox one), or choose PS5, PS4 or Xbox for good.
 - **Free colours** for everybody, each controller in its own real colours: fourteen of the PS5
   controller, fifteen of the PS4 one, seventeen of the Xbox one, the Elite Series 2 among them.
 - **ControlTogether's controller skins**, our own drawings on all three controllers: one in the spirit
@@ -226,6 +227,25 @@ reconnects by itself. Run from the source code, CryptoPad only tells you about i
 The panel (`/app`) and everything that changes a setting answer only on your own computer; the
 overlay page also on your network, for a second streaming computer.
 
+## A controller it doesn't know
+
+**Setup › Your controller** shows the controller in use and how CryptoPad reads it: **Known layout**,
+**Your own buttons**, or **Layout guessed** for one nobody has a layout for (the Setup tab says so
+too). If the picture doesn't follow what you press, for example only the triggers move:
+
+1. Click **Map buttons** and leave the controller untouched, then **Start**.
+2. One control at a time lights up on the picture: press it once, and CryptoPad goes on by itself.
+   **Skip** any your controller doesn't have. About a minute for all 22.
+3. **Save**. CryptoPad reads every controller of that model this way from then on; **Standard buttons**
+   goes back.
+
+Many controllers also have modes (an Xbox mode, a Switch mode…): in its Xbox mode nearly every one
+is known. **What CryptoPad hears** shows every button, axis and hat by number as you press them, with
+the controller's ID: send it along when you ask for help with a controller.
+
+With more than one controller connected (or one that shows up twice, as some receivers do), OBS shows
+the one you last pressed a button on, unless you choose one there.
+
 ## Build it yourself
 
 Python 3.10 or newer.
@@ -259,7 +279,8 @@ two made-up consoles that never touches the network (PIN `12345678`).
 | :--- | :--- |
 | `CryptoPad.py` | starts it |
 | `cryptopad/app.py` | settings, skins, controller process, web server, window |
-| `cryptopad/gamepad.py` | the controller, through SDL's game controller mapping, in a process of its own |
+| `cryptopad/gamepad.py` | the controller, through SDL's game controller mapping or your own buttons, in a process of its own; the Map buttons' listening |
+| `cryptopad/data/` | the community's controller list ([SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), zlib licence), read by SDL |
 | `cryptopad/server.py` | the overlay, the panel and their live updates (server-sent events) |
 | `cryptopad/skinfile.py` | skin files: signature, allowed SVG, pictures |
 | `cryptopad/skins.py`, `looksserver.py` | the skins that are out, codes, choices, supporter keys |

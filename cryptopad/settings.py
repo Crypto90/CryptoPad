@@ -139,8 +139,22 @@ def defaults() -> dict:
         "codes": [],
         "skin_credits": {},
         "seen_skins": [],
+        "pad_maps": {},
         "migrated_from": "",
     }
+
+
+def clean_pad_maps(value) -> dict:
+    """Your own buttons (Map buttons): {guid: {"name", "map": {control: binding}}}, at most 50 controllers."""
+    from .gamepad import clean_map
+    out = {}
+    if isinstance(value, dict):
+        for guid, entry in list(value.items())[-50:]:
+            if isinstance(guid, str) and re.fullmatch(r"[0-9a-f]{32}", guid) and isinstance(entry, dict):
+                mapped = clean_map(entry.get("map"))
+                if mapped:
+                    out[guid] = {"name": str(entry.get("name") or "")[:80], "map": mapped}
+    return out
 
 
 def clean_look(value) -> str:
@@ -186,6 +200,7 @@ class Settings:
                 self.data[k] = []
         if not isinstance(self.data.get("skin_credits"), dict):
             self.data["skin_credits"] = {}
+        self.data["pad_maps"] = clean_pad_maps(self.data.get("pad_maps"))
         try:
             self.data["port"] = max(1024, min(65535, int(self.data.get("port", 5001))))
         except (TypeError, ValueError):

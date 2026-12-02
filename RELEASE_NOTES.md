@@ -1,16 +1,23 @@
-# CryptoPad 0.3.4: the new skin of the week, and a new licence
+# CryptoPad 0.3.5: any controller, your own buttons
 
 ### New
 
-- **New skin this week.** When a new controller skin comes out (each Monday, with ControlTogether's new
-  stream look), CryptoPad shows it once in a window when you open the panel: drawn big, with **Try it on**
-  (on the stage only: OBS keeps your own look) or **Use it** when it is yours. **Not now** closes it for good.
+- **Map buttons.** For a controller CryptoPad doesn't know (only its triggers move in the picture, or
+  its buttons come out wrong): **Setup › Your controller › Map buttons** lights up one control at a time
+  on the picture. Press it once and CryptoPad goes on by itself; **Skip** any your controller doesn't
+  have. Saved for that controller model and used from then on; **Standard buttons** goes back.
+- **Your controller** in Setup: the controller in use, and whether CryptoPad knows its layout, reads it
+  with your own buttons, or only guesses them (then the Setup tab says so too). **What CryptoPad
+  hears** shows every button, axis and hat by number as you press them, with the controller's ID to
+  send along when you ask for help.
+- **The community's controller list** ([SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB))
+  comes with CryptoPad: a few thousand more controllers read by their real layout.
 
 ### Changed
 
-- **Licence: GNU AGPL 3.0**, as ControlTogether's. CryptoPad stays free and open source; whoever runs a
-  changed CryptoPad for others, also as a hosted overlay on the web, has to offer its source. Copies of
-  0.3.3 and before keep the MIT licence they came with.
+- **The controller in use is shown.** With more than one connected, or one that shows up twice (some
+  wireless receivers do), OBS shows the one you last pressed a button on, unless you choose one in Setup.
+- The log names each controller as it connects, and says when CryptoPad only guesses its buttons.
 
 ### Downloads
 

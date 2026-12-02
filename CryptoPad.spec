@@ -21,7 +21,8 @@ a = Analysis(
     pathex=[],
     binaries=[],
     # cryptopad/helper: controltogether-pad (scripts/fetch_helper.py), a separate AGPL program CryptoPad starts
-    datas=[("cryptopad/web", "cryptopad/web"), ("cryptopad/helper", "cryptopad/helper")],
+    # cryptopad/data: the community's controller list (SDL_GameControllerDB, zlib licence), read by SDL
+    datas=[("cryptopad/web", "cryptopad/web"), ("cryptopad/helper", "cryptopad/helper"), ("cryptopad/data", "cryptopad/data")],
     hiddenimports=hidden,
     hookspath=[],
     hooksconfig={},
