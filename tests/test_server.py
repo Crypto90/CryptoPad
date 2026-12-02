@@ -151,3 +151,20 @@ def test_events_say_hello_with_the_version(client, core):
     first = next(stream).decode() + next(stream).decode()
     assert "event: hello" in first and VERSION in first
     response.close()
+
+
+def test_the_new_skin_of_the_week_is_shown_once(client, core):
+    """The panel says which week's skin it showed (seenSkin): kept once each, the last hundred, and in the state."""
+    post = lambda body: client.post("/api/settings", json=body, environ_base=LOCAL, headers={"X-CryptoPad": core.token})
+    assert client.get("/api/state", environ_base=LOCAL).json["seenSkins"] == []
+    assert post({"seenSkin": "neon-night"}).json["ok"]
+    assert post({"seenSkin": "neon-night"}).json["ok"]
+    assert client.get("/api/state", environ_base=LOCAL).json["seenSkins"] == ["neon-night"]
+    for i in range(120):
+        post({"seenSkin": f"skin-{i}"})
+    seen = client.get("/api/state", environ_base=LOCAL).json["seenSkins"]
+    assert len(seen) == 100 and seen[-1] == "skin-119" and "neon-night" not in seen
+    # Nothing else but a short id is kept
+    post({"seenSkin": "x" * 65})
+    post({"seenSkin": 7})
+    assert client.get("/api/state", environ_base=LOCAL).json["seenSkins"] == seen

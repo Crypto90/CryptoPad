@@ -144,6 +144,12 @@ code { font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, m
 .update-bar.failed { background: rgba(248, 113, 113, 0.1); border-bottom-color: rgba(248, 113, 113, 0.3); }
 .notes { max-height: 50vh; overflow-y: auto; white-space: pre-wrap; color: #c9cfdc; font-size: 13px; padding: 10px 12px; margin-top: 6px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
 dialog#notes-dialog { width: min(640px, calc(100vw - 40px)); }
+dialog#weekly-dialog { width: min(520px, calc(100vw - 40px)); }
+.weekly-pic { margin: 8px 0 14px; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; display: grid; place-items: center;
+  border: 1px solid var(--line);
+  background: radial-gradient(60% 60% at 50% 42%, rgba(167, 123, 255, 0.22), rgba(0, 210, 255, 0.06) 60%, transparent 85%),
+              radial-gradient(80% 70% at 50% 40%, #1f2433, #12151c 75%); }
+.weekly-pic img { width: 80%; height: auto; filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.55)); }
 
 /* ------------------------------------------------------------------ layout */
 

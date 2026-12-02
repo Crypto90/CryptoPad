@@ -14,6 +14,7 @@ const FAMILIES = [
 let S = null;              // the state from /api/state
 let padState = null;       // the controller's live state
 let trying = '';           // a skin tried on (not yours), on the stage only
+let weeklyShown = '';      // the new skin of the week shown in this panel already (the server keeps it for good)
 let stagePad = null;
 let stageKey = '';
 let lastKind = 0;
@@ -797,6 +798,39 @@ async function load() {
   renderTrying();
   renderUpdate();
   await drawStage();
+  showWeekly();
+}
+
+/**
+ * This week's new skin, once per skin (S.seenSkins): drawn big, with Try it on (or Use it when it is yours).
+ * A look's skin is out on its look's day, so the list never has it before (the next one is only teased).
+ */
+function showWeekly() {
+  if (weeklyShown || document.querySelector('dialog[open]')) return;
+  const seen = new Set(S.seenSkins || []);
+  const skin = (S.skins || []).filter((s) => s.new && s.here && !seen.has(s.id))
+    .sort((a, b) => String(b.lookFrom || '').localeCompare(String(a.lookFrom || '')))[0];
+  if (!skin) return;
+  weeklyShown = skin.id;
+  const supporter = !!(S.supporter && S.supporter.valid);
+  $('weekly-title').textContent = skin.name;
+  $('weekly-pic').replaceChildren(h('img', {
+    src: `/sprite/${encodeURIComponent(skin.id)}/${skin.version}/${shapeNow()}/rest.svg`, alt: skin.name }));
+  const from = skin.family === 'look' && skin.lookName
+    ? `In the spirit of ${skin.lookName}, this week's new stream look in ControlTogether. ` : '';
+  $('weekly-text').textContent = from + (skin.owned
+    ? (supporter ? 'Included for you as a supporter.' : 'It is yours.')
+    : 'Try it on here: OBS keeps your own look. 3 € on Ko-fi, or included for supporters.');
+  $('weekly-yes').textContent = skin.owned ? 'Use it' : 'Try it on';
+  const d = $('weekly-dialog');
+  d.addEventListener('close', () => {
+    api('/api/settings', { seenSkin: skin.id });
+    if (d.returnValue !== 'yes') return;
+    showTab('skins');
+    if (skin.owned) useLook('skin:' + skin.id);
+    else tryOn(skin.id);
+  }, { once: true });
+  d.showModal();
 }
 
 let loadTimer = 0;

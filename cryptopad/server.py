@@ -174,6 +174,7 @@ class Core:
             "links": {"shop": keys.KOFI_SHOP, "support": keys.KOFI_SUPPORT, "anyFour": keys.KOFI_ANY_FOUR,
                       "controltogether": keys.CONTROLTOGETHER_URL, "cryptopad": keys.CRYPTOPAD_URL},
             "migratedFrom": s.get("migrated_from"),
+            "seenSkins": s.get("seen_skins"),
             "update": self.updater.state() if self.updater else None,
             "console": self.consoles.state() if self.consoles else None,
             **self.skins.state(),
@@ -318,6 +319,10 @@ def create_app(core: Core) -> Flask:
                 changes["look"] = "colours"
         if isinstance(data.get("hideIdle"), bool):
             changes["hide_idle"] = data["hideIdle"]
+        # The new skin of the week was shown in the panel: once per skin (the last hundred are kept)
+        seen = data.get("seenSkin")
+        if isinstance(seen, str) and 0 < len(seen) <= 64 and seen not in core.settings.get("seen_skins"):
+            changes["seen_skins"] = (core.settings.get("seen_skins") + [seen])[-100:]
         if changes:
             core.settings.update(**changes)
             core.hub.publish("look", {})
