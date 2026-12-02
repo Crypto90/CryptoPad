@@ -14,6 +14,7 @@ const FAMILIES = [
 let S = null;              // the state from /api/state
 let padState = null;       // the controller's live state
 let trying = '';           // a skin tried on (not yours), on the stage only
+let weeklyShown = '';      // the new skin of the week shown in this panel already (the server keeps it for good)
 let stagePad = null;
 let stageKey = '';
 let lastKind = 0;
@@ -214,8 +215,8 @@ function renderStatus() {
 
 const COLOUR_SECTIONS = [
   { shape: 'ds', title: 'PS5 controller', note: 'Fourteen colours of the PS5 controller.' },
-  { shape: 'ds4', title: 'PS4 controller', note: 'The PS4 controller in its five colours.' },
-  { shape: 'xb', title: 'Xbox controller', note: 'The Xbox controller in its four colours.' },
+  { shape: 'ds4', title: 'PS4 controller', note: 'Fifteen colours of the PS4 controller.' },
+  { shape: 'xb', title: 'Xbox controller', note: 'Seventeen colours of the Xbox controller, the Elite among them.' },
 ];
 
 function colourOf(folder) {
@@ -235,7 +236,7 @@ function colourCard(shape, colour) {
   const tag = inUse ? (now.follows ? 'In use · nearest' : 'In use') : 'Use · free';
   return h('button', {
     class: 'pick' + (inUse ? ' in-use' : ''), type: 'button', 'aria-pressed': inUse ? 'true' : 'false',
-    title: `The ${SHAPE_NAMES[shape]} controller in ${colour.name}`,
+    title: `${SHAPE_NAMES[shape]} controller: ${colour.name}`,
     onclick: () => pickColour(shape, colour.folder),
   }, pic, h('div', { class: 'card-foot column' },
     h('span', { class: 'card-name', text: colour.name }),
@@ -441,6 +442,244 @@ function bindForm(formId, path, fields, resultId, after) {
   });
 }
 
+// ------------------------------------------------------------------ playing on the console
+
+const TARGET_NAMES = { ps5: 'PS5', ps4: 'PS4' };
+const LINK_HOW = {
+  ps5: 'On the PS5, open Settings › System › Remote Play › Link Device, and enter the 8 digits it shows here.',
+  ps4: 'On the PS4, open Settings › Remote Play Connection Settings › Add Device, and enter the 8 digits it shows here.',
+};
+const GC_KINDS = { steamdeck: 'Steam Deck', steammachine: 'Steam Machine', tower: 'Tower PC', minipc: 'Mini PC',
+  laptop: 'Laptop', macmini: 'Mac mini', macbook: 'MacBook', imac: 'iMac', macstudio: 'Mac Studio', pc: 'PC' };
+const GC_MARKS = { steamdeck: 'DECK', steammachine: 'STEAM', tower: 'PC', minipc: 'MINI', laptop: 'PC', macmini: 'MAC',
+  macbook: 'MAC', imac: 'MAC', macstudio: 'MAC', pc: 'PC' };
+const SYSTEMS = { linux: 'Linux', windows: 'Windows', macos: 'macOS' };
+// A Steam Deck or Steam Machine says "linux": that is SteamOS
+const systemName = (c) => (c.system === 'linux' && /^steam/.test(c.kind) ? 'SteamOS' : SYSTEMS[c.system] || titled(c.system));
+const titled = (w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : '');
+let linking = null;        // the console whose PIN is asked
+let psnAgain = false;      // signing in with another account
+let endedSeen = '';        // the end of playing you put away
+let pairSeen = '';         // the pairing result already shown
+
+function gcRow(c) {
+  const C = S.console;
+  const idle = C.status === 'idle' && !C.busy;
+  const here = C.playing === c.key && C.status !== 'idle';
+  const kind = GC_KINDS[c.kind] || titled(c.kind) || 'Game computer';
+  const system = systemName(c);
+  const stateText = { ready: c.game ? `Ready · ${c.game}` : 'Ready', busy: `Busy: ${c.busyWith || 'another app'} plays there`,
+    app_only: 'Only the ControlTogether app is open: set it up as a game computer there first',
+    unseen: 'Not seen just now' }[c.state] || 'Not ready to play: update CryptoPad, or try again later';
+  const playable = ['ready', 'busy', 'unseen'].includes(c.state);
+  const actions = [];
+  if (!c.linked) {
+    actions.push(h('button', {
+      class: 'button small primary', type: 'button', text: 'Pair', disabled: !idle || c.state === 'unseen' || !playable,
+      title: 'Pair it once: it shows a PIN on its own screen', onclick: () => consoleAct('pair', { key: c.key }, `Asking ${c.name} to show a PIN…`),
+    }));
+  } else {
+    if (c.state === 'unseen' && c.canWake) {
+      actions.push(h('button', { class: 'button small', type: 'button', text: 'Wake', disabled: !idle,
+        title: 'Wake it over the network (Wake-on-LAN)', onclick: () => consoleAct('wake', { key: c.key }, `Waking ${c.name}…`) }));
+    }
+    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle || !playable,
+      title: c.state === 'busy' ? 'Another app plays there: you can take over' : 'Your controller plays on it',
+      onclick: () => consoleAct('play', { key: c.key }) }));
+    if (!here) actions.push(h('button', { class: 'link-small as-link', type: 'button', text: 'Forget', onclick: () => forgetConsole(c) }));
+  }
+  return h('div', { class: 'console-row' + (here ? ' here' : '') + (playable ? '' : ' off-row') },
+    h('span', { class: 'console-mark gc', text: GC_MARKS[c.kind] || 'PC' }),
+    h('div', { class: 'console-info' },
+      h('strong', { text: c.name }),
+      h('span', { class: 'console-kind', text: [kind, system].filter(Boolean).join(' · ') }),
+      h('span', {}, h('span', { class: 'console-state ' + c.state, text: stateText }),
+        c.host ? ' · ' + c.host : '', c.linked ? ' · paired' : '')),
+    h('div', { class: 'console-actions' }, actions));
+}
+
+function renderPairing(C) {
+  const p = C.pairing;
+  $('gc-pair-card').hidden = !p;
+  if (p) {
+    $('gc-pair-title').textContent = `Pair with ${p.name}`;
+    const where = p.onScreen === false
+      ? `${p.name} has no screen to show it on: run controltogether-host pair in a terminal there, and enter the PIN it shows.`
+      : `Enter the 8-digit PIN shown on ${p.name}'s screen.`;
+    $('gc-pair-text').textContent = { asking: p.wrong ? 'That PIN was not right. Asking again…' : `Asking ${p.name} to show a PIN on its screen…`,
+      pin: (p.wrong ? 'That PIN was not right: the same one stays up for a few tries. ' : '') + where
+        + (p.seconds ? ` It works for ${Math.round(p.seconds / 60)} minutes.` : ''),
+      checking: 'Checking the PIN…' }[p.stage] || '';
+    const asked = p.stage === 'pin';
+    $('gc-pair-pin').disabled = !asked;
+    $('gc-pair-send').disabled = !asked;
+    if (asked && document.activeElement !== $('gc-pair-pin') && !$('gc-pair-pin').value) $('gc-pair-pin').focus();
+  } else $('gc-pair-pin').value = '';
+  const result = C.pairResult ? JSON.stringify(C.pairResult) : '';
+  if (result && result !== pairSeen) {
+    pairSeen = result;
+    $('console-result').textContent = C.pairResult.text;
+    $('console-result').className = 'result ' + (C.pairResult.ok ? 'good' : 'bad');
+  }
+}
+
+function consoleRow(c) {
+  if (c.target === 'gc') return gcRow(c);
+  const C = S.console;
+  const idle = C.status === 'idle' && !C.busy;
+  const here = C.playing === c.key && C.status !== 'idle';
+  const stateText = { ready: 'Ready', standby: 'In rest mode', unknown: 'Found', unseen: 'Not seen just now' }[c.state] || c.state;
+  const actions = [];
+  if (!c.linked) {
+    actions.push(h('button', {
+      class: 'button small primary', type: 'button', text: 'Link', disabled: !C.account || !idle || c.state === 'unseen',
+      title: C.account ? 'Link it once: the console shows a PIN' : 'Link your PlayStation account first',
+      onclick: () => openLink(c),
+    }));
+  } else {
+    if (c.state === 'standby') {
+      actions.push(h('button', { class: 'button small', type: 'button', text: 'Wake', disabled: !idle,
+        title: 'Wake it from rest mode', onclick: () => consoleAct('wake', { key: c.key }, `Waking ${c.name}…`) }));
+    }
+    actions.push(h('button', { class: 'button small primary', type: 'button', text: here ? 'Playing' : 'Play', disabled: !idle,
+      title: c.state === 'standby' ? 'Wake it and play' : 'Your controller plays on it', onclick: () => consoleAct('play', { key: c.key }) }));
+    if (!here) actions.push(h('button', { class: 'link-small as-link', type: 'button', text: 'Forget', onclick: () => forgetConsole(c) }));
+  }
+  return h('div', { class: 'console-row' + (here ? ' here' : '') },
+    h('span', { class: 'console-mark ' + c.target, text: TARGET_NAMES[c.target] || 'PS' }),
+    h('div', { class: 'console-info' },
+      h('strong', { text: c.name }),
+      h('span', {}, h('span', { class: 'console-state ' + c.state, text: stateText }),
+        c.host ? ' · ' + c.host : '', c.linked ? ' · linked' : '')),
+    h('div', { class: 'console-actions' }, actions));
+}
+
+function renderConsoleNow(C) {
+  const now = $('console-now');
+  const gc = (C.consoles.find((c) => c.key === C.playing) || {}).target === 'gc';
+  const name = C.playingName || (gc ? 'the game computer' : 'the console');
+  if (C.status !== 'idle' && C.busyWith) {
+    now.className = 'console-now ended';
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' }, h('h3', { text: `${name} is busy` }),
+        h('p', { text: `${C.busyWith} plays there. Take over, and their session ends; or leave it to them.` })),
+      h('div', { class: 'console-now-actions' },
+        h('button', { class: 'button primary', type: 'button', text: 'Take over', onclick: () => consoleAct('take-over') }),
+        h('button', { class: 'button', type: 'button', text: 'Leave it', onclick: () => consoleAct('stop') })));
+    now.hidden = false;
+  } else if (C.status !== 'idle') {
+    const playing = C.status === 'playing';
+    const noPads = playing && C.pads && C.pads.count === 0;
+    const waiting = { choice: `Somebody at ${name} has to choose on its screen what to share (up to 3 minutes): walk over and choose.`,
+      mode_switch: `${name} switches between Game Mode and Desktop Mode.`, picture: `${name} starts.` }[C.waitingFor];
+    now.className = 'console-now' + (noPads ? ' ended' : playing ? ' live' : ' waiting');
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' },
+        h('h3', {}, playing ? h('span', { class: 'live-dot' }) : h('span', { class: 'spinner' }),
+          playing ? `Playing on ${name}${C.game ? ' · ' + C.game : ''}` : C.status === 'waking' ? `Waking ${name}…` : `Connecting to ${name}…`),
+        h('p', { text: noPads ? `It runs, but ${name} could not plug in a controller: ${C.pads.problem || 'no game there sees one'}.`
+          : playing ? `Your controller plays on ${gc ? 'it' : 'the console'}, and OBS keeps showing it.`
+          : C.pinWanted ? 'The console waits for your passcode, below.'
+          : waiting || (C.status === 'waking' ? (gc ? 'A sleeping computer takes up to a minute and a half.' : 'A console in rest mode takes 10 to 30 seconds.')
+            : 'This takes a few seconds.') })),
+      h('div', { class: 'console-now-actions' },
+        playing && !gc ? h('button', { class: 'button', type: 'button', text: 'Rest mode', title: 'Put the console into rest mode, and stop',
+          onclick: () => consoleAct('rest') }) : null,
+        h('button', { class: 'button' + (playing ? ' danger' : ''), type: 'button', text: playing ? 'Stop playing' : 'Cancel',
+          onclick: () => consoleAct('stop') })));
+    now.hidden = false;
+  } else if (C.ended && C.ended !== endedSeen) {
+    now.className = 'console-now ended';
+    now.replaceChildren(
+      h('div', { class: 'console-now-text' }, h('h3', { text: 'Not playing' }), h('p', { text: C.ended })),
+      h('button', { class: 'button', type: 'button', text: 'OK', onclick: () => { endedSeen = C.ended; renderConsole(); } }));
+    now.hidden = false;
+  } else now.hidden = true;
+}
+
+function renderConsole() {
+  const C = S.console;
+  $('console-badge').hidden = !C || C.status !== 'playing';
+  if (!C) return;
+  $('console-missing').hidden = C.helper;
+  if (C.helperState === 'unusable') {
+    $('console-missing-title').textContent = 'Remote Play does not work here';
+    $('console-missing-text').textContent = C.helperText;
+  }
+  $('console-passcode-card').hidden = !C.pinWanted;
+  $('console-passcode-text').textContent = C.pinIncorrect
+    ? 'That passcode was not right. Enter the one you use to sign in on the console.'
+    : 'The user signed in on the console has a passcode. Enter it here, as you would on the console.';
+  const note = { darwin: 'The first time, macOS asks whether CryptoPad may find devices on your local network: allow it.',
+    win32: 'The first time, Windows may ask about its firewall for controltogether-pad: allow private networks.' }[C.system];
+  $('console-system-note').hidden = !note;
+  $('console-system-note').textContent = note || '';
+  $('psn-card').classList.toggle('off', !C.helper);
+  $('consoles-card').classList.toggle('off', !C.helper);
+  renderConsoleNow(C);
+  renderPairing(C);
+  // The account
+  $('psn-login').href = C.loginUrl;
+  $('psn-done').hidden = !C.account || psnAgain;
+  $('psn-steps').hidden = C.account && !psnAgain;
+  $('psn-text').textContent = C.account && !psnAgain
+    ? 'Linked: PlayStations can be linked to it. Kept on this computer only.'
+    : 'For PlayStations only, once: sign in on PlayStation\'s page, then paste the address the page ends on. Game computers don\'t need it.';
+  // The consoles
+  const idle = C.status === 'idle' && !C.busy;
+  $('console-find').disabled = !C.helper || !idle;
+  $('console-find').textContent = C.busy.startsWith('looking') ? 'Looking…' : 'Find on this network';
+  const rows = C.consoles.map(consoleRow);
+  $('console-list').replaceChildren(...(rows.length ? rows
+    : [h('p', { class: 'fine', text: 'Nothing yet. Turn the console on (or put it in rest mode), or start the game computer, then find it here.' })]));
+  // Linking
+  if (linking && !C.consoles.some((c) => c.key === linking.key && !c.linked)) linking = null;
+  $('console-link-card').hidden = !linking;
+  if (linking) {
+    $('console-link-title').textContent = `Link ${linking.name}`;
+    $('console-link-text').textContent = LINK_HOW[linking.target] || LINK_HOW.ps5;
+  }
+  const about = $('console-about');
+  about.replaceChildren(`The connection comes from controltogether-pad${C.helperVersion ? ' ' + C.helperVersion : ''}, a separate program from ControlTogether (AGPL-3.0) that CryptoPad starts. `,
+    h('a', { href: C.source, target: '_blank', rel: 'noopener', text: 'Its source' }), '.');
+}
+
+async function consoleAct(action, body, waiting) {
+  const out = $('console-result');
+  const quiet = ['stop', 'play', 'rest', 'take-over'].includes(action);  // their news shows in the card above
+  if (!quiet) {
+    out.textContent = waiting || 'One moment…';
+    out.className = 'result';
+  }
+  const r = await api('/api/console/' + action, body);
+  if (quiet) {
+    if (r.text && !r.ok) toast(r.text);
+    return r;
+  }
+  out.textContent = r.text || (r.ok ? 'Done.' : 'That did not work.');
+  out.className = 'result ' + (r.ok ? 'good' : 'bad');
+  return r;
+}
+
+function openLink(c) {
+  linking = { key: c.key, name: c.name, target: c.target };
+  $('console-pin').value = '';
+  $('console-link-result').textContent = '';
+  renderConsole();
+  $('console-link-card').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  $('console-pin').focus();
+}
+
+async function forgetConsole(c) {
+  const gc = c.target === 'gc';
+  const yes = await confirmBox({
+    kicker: 'Play on the console', title: `Forget ${c.name}?`, danger: true, yes: 'Forget it',
+    text: gc ? `Its pairing leaves this computer. To play on it again, pair it again with a new PIN from its screen. ${c.name} lists this computer until you remove it there.`
+      : 'Its keys leave this computer. To play on it again, link it again with a new PIN from the console.',
+  });
+  if (yes) consoleAct('forget', { key: c.key });
+}
+
 // ------------------------------------------------------------------ OBS
 
 function renderObs() {
@@ -555,9 +794,43 @@ async function load() {
   renderSkins();
   renderPurchases();
   renderObs();
+  renderConsole();
   renderTrying();
   renderUpdate();
   await drawStage();
+  showWeekly();
+}
+
+/**
+ * This week's new skin, once per skin (S.seenSkins): drawn big, with Try it on (or Use it when it is yours).
+ * A look's skin is out on its look's day, so the list never has it before (the next one is only teased).
+ */
+function showWeekly() {
+  if (weeklyShown || document.querySelector('dialog[open]')) return;
+  const seen = new Set(S.seenSkins || []);
+  const skin = (S.skins || []).filter((s) => s.new && s.here && !seen.has(s.id))
+    .sort((a, b) => String(b.lookFrom || '').localeCompare(String(a.lookFrom || '')))[0];
+  if (!skin) return;
+  weeklyShown = skin.id;
+  const supporter = !!(S.supporter && S.supporter.valid);
+  $('weekly-title').textContent = skin.name;
+  $('weekly-pic').replaceChildren(h('img', {
+    src: `/sprite/${encodeURIComponent(skin.id)}/${skin.version}/${shapeNow()}/rest.svg`, alt: skin.name }));
+  const from = skin.family === 'look' && skin.lookName
+    ? `In the spirit of ${skin.lookName}, this week's new stream look in ControlTogether. ` : '';
+  $('weekly-text').textContent = from + (skin.owned
+    ? (supporter ? 'Included for you as a supporter.' : 'It is yours.')
+    : 'Try it on here: OBS keeps your own look. 3 € on Ko-fi, or included for supporters.');
+  $('weekly-yes').textContent = skin.owned ? 'Use it' : 'Try it on';
+  const d = $('weekly-dialog');
+  d.addEventListener('close', () => {
+    api('/api/settings', { seenSkin: skin.id });
+    if (d.returnValue !== 'yes') return;
+    showTab('skins');
+    if (skin.owned) useLook('skin:' + skin.id);
+    else tryOn(skin.id);
+  }, { once: true });
+  d.showModal();
 }
 
 let loadTimer = 0;
@@ -602,6 +875,55 @@ function wire() {
     const r = await api('/api/release');
     $('release-result').textContent = r.text;
     $('release-result').className = 'result ' + (r.ok ? 'good' : 'bad');
+  });
+  bindForm('psn-form', '/api/console/account', { pasted: 'psn-paste' }, 'psn-result', (r) => {
+    if (r.ok) {
+      $('psn-paste').value = '';
+      psnAgain = false;
+    }
+  });
+  $('psn-again').addEventListener('click', () => {
+    psnAgain = true;
+    renderConsole();
+    $('psn-paste').focus();
+  });
+  $('console-find').addEventListener('click', () => consoleAct('find', {}, 'Looking for consoles on this network…'));
+  $('console-address-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    consoleAct('find', { host: $('console-address').value }, 'Asking ' + $('console-address').value + '…');
+  });
+  $('console-pin-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!linking) return;
+    const out = $('console-link-result');
+    out.textContent = 'Linking… keep the PIN on the console\'s screen.';
+    out.className = 'result';
+    const r = await api('/api/console/link', { key: linking.key, pin: $('console-pin').value });
+    out.textContent = r.text;
+    out.className = 'result ' + (r.ok ? 'good' : 'bad');
+    if (r.ok) {
+      linking = null;
+      $('console-pin').value = '';
+      toast(r.text);
+      renderConsole();
+    }
+  });
+  $('console-passcode-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('/api/console/passcode', { pin: $('console-passcode').value });
+    $('console-passcode').value = '';
+    if (!r.ok) toast(r.text);
+  });
+  $('gc-pair-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const r = await api('/api/console/pair-pin', { pin: $('gc-pair-pin').value });
+    if (!r.ok) toast(r.text);
+    else $('gc-pair-pin').value = '';
+  });
+  $('gc-pair-cancel').addEventListener('click', () => api('/api/console/pair-cancel'));
+  $('console-link-cancel').addEventListener('click', () => {
+    linking = null;
+    renderConsole();
   });
   $('update-check').addEventListener('click', () => api('/api/update/check'));
   $('update-auto').addEventListener('change', (e) => api('/api/update/auto', { on: e.target.checked }));

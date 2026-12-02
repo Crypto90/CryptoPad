@@ -29,3 +29,9 @@ Thumbs.db
 
 # Tests
 .pytest_cache/
+tests/.fake-pad/
+
+# controltogether-pad, fetched for a build (scripts/fetch_helper.py)
+cryptopad/helper/*
+!cryptopad/helper/release.json
+!cryptopad/helper/NOTICE.md

@@ -1,0 +1,19 @@
+{
+  "about": "The ControlTogether release whose controltogether-pad CryptoPad's builds carry (scripts/fetch_helper.py). Fill in the tag and each zip's SHA-256 once that release is out.",
+  "repo": "Crypto90/ControlTogether",
+  "tag": "v1.0.0",
+  "assets": {
+    "windows": {
+      "name": "controltogether-pad-windows.zip",
+      "sha256": "d8109702bae41d12c765abfe2a942ee4b8e7d44dea1c22b0b1b3e9ac8f4984a3"
+    },
+    "macos": {
+      "name": "controltogether-pad-macos.zip",
+      "sha256": "dc1bf7178dc2b16a753a376f6a698cad86594ddc1b0c36fbadfb4294f57cb710"
+    },
+    "linux": {
+      "name": "controltogether-pad-linux.zip",
+      "sha256": "4ecc0558c5346e809df3713d4e3a4bdb92ae14ab78319c0a68a9f1587a6db4b5"
+    }
+  }
+}

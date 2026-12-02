@@ -12,35 +12,52 @@ import threading
 from . import VERSION, keys, paths
 
 #: The free colours, for everybody: each controller in its own real colours (the folders of their
-#: pictures), named as they are. The PS5 controller has fourteen, the PS4 five, the Xbox four.
+#: pictures), named as they are. The PS5 controller has fourteen, the PS4 fifteen, the Xbox seventeen.
 COLOURS = (
     "PS5", "PS5 (30th anniversary)", "PS5 (black)", "PS5 (chroma indigo)", "PS5 (chroma pearl)",
     "PS5 (chroma teal)", "PS5 (cobalt blue)", "PS5 (cosmic red)", "PS5 (galactic purple)",
     "PS5 (gray camouflage)", "PS5 (nova pink)", "PS5 (starlight blue)", "PS5 (sterling silver)",
     "PS5 (volcanic red)",
 )
-DS4_COLOURS = ("PS4", "PS4 (white)", "PS4 (blue)", "PS4 (red)", "PS4 (dracula)")
-XB_COLOURS = ("Xbox", "Xbox (white)", "Xbox (blue)", "Xbox (dracula)")
+#: The PS4's and the Xbox's colours drawn from another one's pictures (by ControlTogether's
+#: scripts/padcolours/make.py, the same pictures in both apps): their folder holds only the pictures
+#: they change, the others are those of the one they are drawn from (DRAWN_FROM).
+DS4_DRAWN = (
+    "PS4 (gold)", "PS4 (silver)", "PS4 (rose gold)", "PS4 (midnight blue)", "PS4 (steel black)",
+    "PS4 (titanium blue)", "PS4 (electric purple)", "PS4 (sunset orange)", "PS4 (green camouflage)",
+    "PS4 (crystal)",
+)
+XB_DRAWN = (
+    "Xbox (pulse red)", "Xbox (shock blue)", "Xbox (electric volt)", "Xbox (deep pink)",
+    "Xbox (velocity green)", "Xbox (astral purple)", "Xbox (stellar shift)", "Xbox (mineral camo)",
+    "Xbox (arctic camo)", "Xbox (elite series 2)", "Xbox (elite core white)", "Xbox (elite core red)",
+    "Xbox (elite core blue)",
+)
+DRAWN_FROM = {**{f: "PS4 (blue)" for f in DS4_DRAWN}, **{f: "Xbox (white)" for f in XB_DRAWN}}
+DS4_COLOURS = ("PS4", "PS4 (white)", "PS4 (blue)", "PS4 (red)", "PS4 (dracula)") + DS4_DRAWN
+XB_COLOURS = ("Xbox", "Xbox (white)", "Xbox (blue)", "Xbox (dracula)") + XB_DRAWN
 SHAPE_COLOURS = {"ds": COLOURS, "ds4": DS4_COLOURS, "xb": XB_COLOURS}
 SHAPES = ("", "ds", "ds4", "xb")  # "" Automatic: the controller you hold
 
 #: Until a PS4 or Xbox colour is picked, that controller shows the one of its own colours nearest
-#: to the PS5 colour (as ControlTogether draws a player's colour on those controllers).
+#: to the PS5 colour (as ControlTogether draws a player's colour on those controllers). A PS4 or Xbox
+#: colour this version doesn't know (a newer CryptoPad's) counts as not picked in the settings file, so
+#: the nearest one is drawn; in an overlay address it is left out, and your own colour is drawn.
 NEAREST = {
     "PS5": ("PS4 (white)", "Xbox (white)"),
-    "PS5 (30th anniversary)": ("PS4 (white)", "Xbox (white)"),
+    "PS5 (30th anniversary)": ("PS4 (silver)", "Xbox (white)"),
     "PS5 (black)": ("PS4", "Xbox"),
-    "PS5 (chroma indigo)": ("PS4 (blue)", "Xbox (dracula)"),
+    "PS5 (chroma indigo)": ("PS4 (electric purple)", "Xbox (astral purple)"),
     "PS5 (chroma pearl)": ("PS4 (white)", "Xbox (white)"),
     "PS5 (chroma teal)": ("PS4 (blue)", "Xbox (blue)"),
-    "PS5 (cobalt blue)": ("PS4 (blue)", "Xbox (blue)"),
-    "PS5 (cosmic red)": ("PS4 (red)", "Xbox"),
-    "PS5 (galactic purple)": ("PS4 (dracula)", "Xbox (dracula)"),
-    "PS5 (gray camouflage)": ("PS4", "Xbox"),
-    "PS5 (nova pink)": ("PS4 (dracula)", "Xbox (dracula)"),
-    "PS5 (starlight blue)": ("PS4 (blue)", "Xbox (blue)"),
-    "PS5 (sterling silver)": ("PS4 (white)", "Xbox (white)"),
-    "PS5 (volcanic red)": ("PS4 (red)", "Xbox"),
+    "PS5 (cobalt blue)": ("PS4 (blue)", "Xbox (shock blue)"),
+    "PS5 (cosmic red)": ("PS4 (red)", "Xbox (pulse red)"),
+    "PS5 (galactic purple)": ("PS4 (electric purple)", "Xbox (astral purple)"),
+    "PS5 (gray camouflage)": ("PS4 (steel black)", "Xbox (mineral camo)"),
+    "PS5 (nova pink)": ("PS4 (rose gold)", "Xbox (deep pink)"),
+    "PS5 (starlight blue)": ("PS4 (crystal)", "Xbox (blue)"),
+    "PS5 (sterling silver)": ("PS4 (silver)", "Xbox (white)"),
+    "PS5 (volcanic red)": ("PS4 (red)", "Xbox (pulse red)"),
 }
 
 #: CryptoPad 0.2.x's twelve skins: each becomes its controller shape and that controller's colour

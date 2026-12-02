@@ -74,6 +74,7 @@
         <button type="button" role="tab" data-tab="colours">Free colours</button>
         <button type="button" role="tab" data-tab="skins">Skins <span class="tab-badge" id="skins-badge" hidden></span></button>
         <button type="button" role="tab" data-tab="purchases">Supporter &amp; purchases</button>
+        <button type="button" role="tab" data-tab="console">Console <span class="tab-badge live" id="console-badge" hidden>Live</span></button>
         <button type="button" role="tab" data-tab="obs">Setup</button>
       </nav>
 
@@ -111,7 +112,7 @@
 
         <div class="card form-card">
           <h3>Bought on Ko-fi</h3>
-          <p>Enter the code from the e-mail of your order: a skin, a look with its skin, skins to choose, or a membership. A code works on up to three computers, ControlTogether and CryptoPad counted together.</p>
+          <p>Enter the code from the e-mail of your order: a skin, a look with its skin, skins to choose, or a membership. The same code works in ControlTogether and in CryptoPad, six times in all: each app on each computer counts once.</p>
           <form id="redeem-form" class="row">
             <input id="code" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH-JKLM-NPQR" aria-label="Code from Ko-fi" maxlength="24">
             <button type="submit" class="button primary">Redeem</button>
@@ -130,7 +131,7 @@
         </details>
 
         <details class="card form-card" id="move-card">
-          <summary><h3>Code in use on three computers?</h3><span>Move it here: this computer takes the place of the one used longest ago.</span></summary>
+          <summary><h3>All six places taken?</h3><span>Move the code here: CryptoPad on this computer takes the place used longest ago.</span></summary>
           <form id="move-form" class="row">
             <input id="move-code" autocomplete="off" spellcheck="false" placeholder="Code" aria-label="Code to move">
             <input id="move-email" type="email" autocomplete="email" placeholder="E-mail of the order" aria-label="E-mail address of the order">
@@ -145,10 +146,94 @@
 
         <div class="card form-card danger-zone">
           <h3>Remove this computer from my purchases</h3>
-          <p>Before selling or resetting this computer: its places on your codes go free for another one. The skins you bought leave this computer with them.</p>
+          <p>Before selling or resetting this computer: CryptoPad's places on your codes go free for another one. The skins you bought leave this computer with them.</p>
           <div class="row"><button type="button" class="button danger" id="release">Remove this computer</button></div>
           <p class="result" id="release-result" role="status"></p>
         </div>
+      </div>
+
+      <div class="panel" data-panel="console" role="tabpanel" hidden>
+        <div class="section-head">
+          <h2>Play on the console</h2>
+          <p>The controller on this computer plays on your PS5, PS4 or ControlTogether game computer: only the controller, no picture. CryptoPad keeps showing it in OBS.</p>
+        </div>
+
+        <div class="card console-missing" id="console-missing" hidden>
+          <h3 id="console-missing-title">Remote Play is not in this CryptoPad</h3>
+          <p id="console-missing-text">This build came without controltogether-pad, the program that talks to the console. The next release brings it.</p>
+        </div>
+
+        <div class="console-now" id="console-now" hidden></div>
+
+        <div class="card form-card console-passcode" id="console-passcode-card" hidden>
+          <h3>The console asks for your passcode</h3>
+          <p id="console-passcode-text">The user signed in on the console has a passcode. Enter it here, as you would on the console.</p>
+          <form id="console-passcode-form" class="row">
+            <input id="console-passcode" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Passcode" aria-label="Passcode of the console's user">
+            <button type="submit" class="button primary">Send</button>
+          </form>
+          <p class="fine">Sent to the console only, never kept.</p>
+        </div>
+
+        <div class="card form-card" id="psn-card">
+          <h3>Your PlayStation account</h3>
+          <p id="psn-text">For PlayStations only, once: sign in on PlayStation's page, then paste the address the page ends on. Game computers don't need it.</p>
+          <div class="psn-done" id="psn-done" hidden>
+            <span class="pill good">Linked</span>
+            <button type="button" class="link-small as-link" id="psn-again">Sign in with another account</button>
+          </div>
+          <div id="psn-steps">
+            <ol class="steps compact">
+              <li><a class="button" id="psn-login" href="#" target="_blank" rel="noopener">Sign in on PlayStation</a></li>
+              <li>After signing in, your browser shows a nearly empty page. Copy its whole address and paste it here:</li>
+            </ol>
+            <form id="psn-form" class="row">
+              <input id="psn-paste" autocomplete="off" spellcheck="false" placeholder="https://remoteplay.dl.playstation.net/remoteplay/redirect?code=…" aria-label="Address after signing in">
+              <button type="submit" class="button primary">Link account</button>
+            </form>
+            <p class="fine">Your password goes to PlayStation only. CryptoPad keeps your account's number, nothing else. Have ControlTogether? Its account ID works here too.</p>
+          </div>
+          <p class="result" id="psn-result" role="status"></p>
+        </div>
+
+        <div class="card form-card" id="consoles-card">
+          <h3>Consoles and game computers</h3>
+          <p>A PlayStation needs Remote Play on: on the PS5 under Settings › System › Remote Play, on the PS4 (system software 8.0 or newer) under Settings › Remote Play Connection Settings. A game computer (Steam Machine, Steam Deck or PC) needs ControlTogether's game computer service running.</p>
+          <div class="row">
+            <button type="button" class="button primary" id="console-find">Find on this network</button>
+            <form id="console-address-form" class="row grow">
+              <input id="console-address" autocomplete="off" spellcheck="false" placeholder="Or its IP address, such as 192.168.1.20" aria-label="The IP address of a console or game computer">
+              <button type="submit" class="button">Look there</button>
+            </form>
+          </div>
+          <p class="result" id="console-result" role="status"></p>
+          <div class="console-list" id="console-list"></div>
+          <p class="fine" id="console-system-note" hidden></p>
+        </div>
+
+        <div class="card form-card console-link" id="console-link-card" hidden>
+          <h3 id="console-link-title">Link this console</h3>
+          <p id="console-link-text"></p>
+          <form id="console-pin-form" class="row">
+            <input id="console-pin" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 digits" aria-label="PIN the console shows">
+            <button type="submit" class="button primary">Link</button>
+            <button type="button" class="button" id="console-link-cancel">Not now</button>
+          </form>
+          <p class="result" id="console-link-result" role="status"></p>
+        </div>
+
+        <div class="card form-card console-link" id="gc-pair-card" hidden>
+          <h3 id="gc-pair-title">Pair with this game computer</h3>
+          <p id="gc-pair-text"></p>
+          <form id="gc-pair-form" class="row">
+            <input id="gc-pair-pin" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 digits" aria-label="PIN shown on the game computer's screen">
+            <button type="submit" class="button primary" id="gc-pair-send">Pair</button>
+            <button type="button" class="button" id="gc-pair-cancel">Cancel</button>
+          </form>
+          <p class="fine">Once paired, it lists this computer as “CryptoPad on …”, and you can remove it there any time.</p>
+        </div>
+
+        <p class="fine about-helper" id="console-about"></p>
       </div>
 
       <div class="panel" data-panel="obs" role="tabpanel" hidden>
@@ -201,6 +286,14 @@
           </div>
           <div class="row"><button type="button" class="button" id="update-check">Check now</button></div>
         </div>
+        <div class="together" id="together">
+          <div class="together-text">
+            <h3>Want to play together?</h3>
+            <p><b>ControlTogether</b>: friends join your game with a link and play on their own controllers. Free.</p>
+            <p class="fine">The same skins for everybody in your session, and your Ko-fi codes and supporter key work there too.</p>
+          </div>
+          <a class="button primary" href="https://controltogether.com" target="_blank" rel="noopener">Get ControlTogether</a>
+        </div>
       </div>
     </section>
   </div>
@@ -210,7 +303,7 @@
       <span class="activity-dot"></span><span id="activity-last">Starting…</span>
     </button>
     <div class="foot-links">
-      <a href="https://github.com/Crypto90/ControlTogether" target="_blank" rel="noopener" id="ct-link">Play together: ControlTogether</a>
+      <a href="https://controltogether.com" target="_blank" rel="noopener" id="ct-link">Play together: ControlTogether</a>
       <a href="https://github.com/Crypto90/CryptoPad" target="_blank" rel="noopener">CryptoPad on GitHub</a>
       <a href="https://ko-fi.com/crypto90" target="_blank" rel="noopener" class="heart">♥ Support</a>
     </div>
@@ -223,6 +316,19 @@
       <h3 id="notes-title"></h3>
       <div class="notes" id="notes"></div>
       <div class="row end"><button value="close" class="button primary">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="weekly-dialog">
+    <form method="dialog">
+      <p class="dialog-kicker">New skin this week</p>
+      <h3 id="weekly-title"></h3>
+      <div class="weekly-pic" id="weekly-pic"></div>
+      <p id="weekly-text"></p>
+      <div class="row end">
+        <button value="no" class="button" id="weekly-no">Not now</button>
+        <button value="yes" class="button primary" id="weekly-yes">Try it on</button>
+      </div>
     </form>
   </dialog>
 

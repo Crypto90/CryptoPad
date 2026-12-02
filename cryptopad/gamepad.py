@@ -114,6 +114,40 @@ def demo_state(t: float) -> dict:
             "rx": round(32767 * math.sin(angle * 0.7)), "ry": round(32767 * math.cos(angle * 1.3))}
 
 
+def strengths(values) -> tuple:
+    """Remote Play's motors, 0..255 each (low frequency, high frequency), as SDL's 0..1."""
+    try:
+        low, high = (max(0, min(255, int(v))) / 255 for v in values)
+        return low, high
+    except (TypeError, ValueError):
+        return 0.0, 0.0
+
+
+def rumble(device, motors: tuple, ms: int) -> None:
+    """The console's rumble on the controller in use (Remote Play)."""
+    if not device:
+        return
+    target = device.get("pad") or device.get("joystick")
+    try:
+        if any(motors):
+            target.rumble(motors[0], motors[1], ms)
+        else:
+            target.stop_rumble()
+    except Exception:  # noqa: BLE001 - a controller without motors, or an older SDL
+        pass
+
+
+def light(device, rgb) -> None:
+    """The light bar colour the game on the console wants (a DualSense's or DualShock 4's)."""
+    if not device:
+        return
+    target = device.get("pad") or device.get("joystick")
+    try:
+        target.set_led(tuple(max(0, min(255, int(v))) for v in rgb))
+    except Exception:  # noqa: BLE001 - no light bar
+        pass
+
+
 def run(out_q, cmd_q, stop) -> None:
     """The input process: polls the controllers about 250 times a second until `stop` is set."""
     os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -132,6 +166,9 @@ def run(out_q, cmd_q, stop) -> None:
 
     devices = {}  # instance id -> {"name", "kind", "pad", "joystick"}
     chosen = None
+    current = None
+    held = (0.0, 0.0)  # the console's rumble while playing on it, renewed before SDL ends it
+    renew = 0.0
     last = None
     last_sent = 0.0
 
@@ -158,6 +195,19 @@ def run(out_q, cmd_q, stop) -> None:
             if isinstance(cmd, dict) and "choose" in cmd:
                 chosen = cmd["choose"]
                 last = None
+            if isinstance(cmd, dict) and "rumble" in cmd:
+                if cmd.get("hold", True):
+                    held = strengths(cmd["rumble"])
+                    rumble(devices.get(current), held, 5000)
+                    renew = time.monotonic() + 4.0
+                else:  # a haptics pulse (about 100 ms), then the held rumble again
+                    rumble(devices.get(current), strengths(cmd["rumble"]), 120)
+                    renew = time.monotonic() + 0.12
+            if isinstance(cmd, dict) and "led" in cmd:
+                light(devices.get(current), cmd["led"])
+        if any(held) and time.monotonic() >= renew:
+            rumble(devices.get(current), held, 5000)  # the console's rumble stays until it sends another
+            renew = time.monotonic() + 4.0
         rescan = False
         for event in pygame.event.get():
             if event.type in (pygame.JOYDEVICEADDED, pygame.JOYDEVICEREMOVED):
@@ -167,6 +217,7 @@ def run(out_q, cmd_q, stop) -> None:
             last = None
         ids = list(devices)
         use = chosen if chosen in devices else (ids[0] if ids else None)
+        current = use
         if use is None:
             state = dict(IDLE)
         else:

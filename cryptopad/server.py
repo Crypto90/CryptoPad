@@ -23,7 +23,8 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 from . import VERSION, keys, paths, skinfile
 from .gamepad import IDLE, demo_state
-from .settings import SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name, shape_of_colour
+from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, colour_for, colour_name,
+                       shape_of_colour)
 
 LOCAL_ADDRESSES = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
@@ -59,10 +60,11 @@ class Hub:
 class Core:
     """What the server, the window and the input process share."""
 
-    def __init__(self, settings, skins, port: int, lan_ip: str, updater=None):
+    def __init__(self, settings, skins, port: int, lan_ip: str, updater=None, consoles=None):
         self.settings = settings
         self.skins = skins
         self.updater = updater
+        self.consoles = consoles  # console.Consoles: playing on a PS5 or PS4 over Remote Play
         self.port = port
         self.lan_ip = lan_ip
         self.token = secrets.token_urlsafe(24)
@@ -90,6 +92,8 @@ class Core:
             self.error = state["error"]
             self.log(self.error, "error")
         self.pad = state
+        if self.consoles is not None:
+            self.consoles.feed(state)  # the controller you hold, never the demo
         if before.get("connected") != state.get("connected") or before.get("name") != state.get("name"):
             if state.get("connected"):
                 self.log(f"Controller connected: {state.get('name')}", "success")
@@ -170,7 +174,9 @@ class Core:
             "links": {"shop": keys.KOFI_SHOP, "support": keys.KOFI_SUPPORT, "anyFour": keys.KOFI_ANY_FOUR,
                       "controltogether": keys.CONTROLTOGETHER_URL, "cryptopad": keys.CRYPTOPAD_URL},
             "migratedFrom": s.get("migrated_from"),
+            "seenSkins": s.get("seen_skins"),
             "update": self.updater.state() if self.updater else None,
+            "console": self.consoles.state() if self.consoles else None,
             **self.skins.state(),
         }
 
@@ -221,7 +227,13 @@ def create_app(core: Core) -> Flask:
 
     @app.get("/pad/<path:name>")
     def pad_pictures(name):
-        return send_from_directory(os.path.join(web, "pad"), name, max_age=86400)
+        pads = os.path.join(web, "pad")
+        # A colour drawn from another one's pictures brings only those it changes (base.svg and so on)
+        folder, _, file = name.partition("/")
+        drawn_from = DRAWN_FROM.get(folder)
+        if drawn_from and file and not os.path.isfile(os.path.join(pads, folder, file)):
+            return send_from_directory(os.path.join(pads, drawn_from), file, max_age=86400)
+        return send_from_directory(pads, name, max_age=86400)
 
     @app.get("/sprite/<sid>/<int:version>/<shape>/<name>.svg")
     def sprite(sid, version, shape, name):
@@ -307,6 +319,10 @@ def create_app(core: Core) -> Flask:
                 changes["look"] = "colours"
         if isinstance(data.get("hideIdle"), bool):
             changes["hide_idle"] = data["hideIdle"]
+        # The new skin of the week was shown in the panel: once per skin (the last hundred are kept)
+        seen = data.get("seenSkin")
+        if isinstance(seen, str) and 0 < len(seen) <= 64 and seen not in core.settings.get("seen_skins"):
+            changes["seen_skins"] = (core.settings.get("seen_skins") + [seen])[-100:]
         if changes:
             core.settings.update(**changes)
             core.hub.publish("look", {})
@@ -320,6 +336,83 @@ def create_app(core: Core) -> Flask:
         if "device" in data and core.commands is not None:
             core.commands.put({"choose": data["device"]})
         return jsonify({"ok": True})
+
+    # -------------------------------------------------------------- playing on the console
+
+    def consoles():
+        if core.consoles is None:
+            abort(404)
+        return core.consoles
+
+    def text(value) -> str:
+        return value if isinstance(value, str) else ""
+
+    @app.post("/api/console/account")
+    @local_only
+    def console_account():
+        return jsonify(consoles().link_account(text(body().get("pasted"))))
+
+    @app.post("/api/console/find")
+    @local_only
+    def console_find():
+        return jsonify(consoles().discover(text(body().get("host"))))
+
+    @app.post("/api/console/link")
+    @local_only
+    def console_link():
+        data = body()
+        return jsonify(consoles().register(text(data.get("key")), text(data.get("pin"))))
+
+    @app.post("/api/console/wake")
+    @local_only
+    def console_wake():
+        return jsonify(consoles().wake(text(body().get("key"))))
+
+    @app.post("/api/console/play")
+    @local_only
+    def console_play():
+        dualsense = core.pad.get("connected") and core.pad.get("kind") == 1  # a DualSense in your hands
+        return jsonify(consoles().play(text(body().get("key")), dualsense=bool(dualsense)))
+
+    @app.post("/api/console/stop")
+    @local_only
+    def console_stop():
+        return jsonify(consoles().stop())
+
+    @app.post("/api/console/pair")
+    @local_only
+    def console_pair():
+        return jsonify(consoles().pair(text(body().get("key"))))
+
+    @app.post("/api/console/pair-pin")
+    @local_only
+    def console_pair_pin():
+        return jsonify(consoles().pair_pin(text(body().get("pin"))))
+
+    @app.post("/api/console/pair-cancel")
+    @local_only
+    def console_pair_cancel():
+        return jsonify(consoles().pair_cancel())
+
+    @app.post("/api/console/passcode")
+    @local_only
+    def console_passcode():
+        return jsonify(consoles().login_pin(text(body().get("pin"))))
+
+    @app.post("/api/console/take-over")
+    @local_only
+    def console_take_over():
+        return jsonify(consoles().take_over())
+
+    @app.post("/api/console/rest")
+    @local_only
+    def console_rest():
+        return jsonify(consoles().standby())
+
+    @app.post("/api/console/forget")
+    @local_only
+    def console_forget():
+        return jsonify(consoles().forget(text(body().get("key"))))
 
     @app.post("/api/refresh")
     @local_only

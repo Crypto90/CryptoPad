@@ -11,7 +11,7 @@ with open("cryptopad/__init__.py", encoding="utf-8") as f:
     VERSION = re.search(r'VERSION = "([^"]+)"', f.read()).group(1)
 
 PUBLISHER = "GamerNova.net"  # shown as the publisher ("Herausgeber") by Windows, as ControlTogether's
-COPYRIGHT = "MIT licence. (c) 2025-2026 Crypto90, GamerNova.net"
+COPYRIGHT = "GNU AGPL 3.0. (c) 2025-2026 Crypto90, GamerNova.net"
 
 hidden = ["cryptography.hazmat.primitives.asymmetric.ed25519", "pygame._sdl2.controller"]
 hidden += collect_submodules("webview.platforms") if sys.platform != "linux" else []
@@ -20,7 +20,8 @@ a = Analysis(
     ["CryptoPad.py"],
     pathex=[],
     binaries=[],
-    datas=[("cryptopad/web", "cryptopad/web")],
+    # cryptopad/helper: controltogether-pad (scripts/fetch_helper.py), a separate AGPL program CryptoPad starts
+    datas=[("cryptopad/web", "cryptopad/web"), ("cryptopad/helper", "cryptopad/helper")],
     hiddenimports=hidden,
     hookspath=[],
     hooksconfig={},
@@ -53,6 +54,9 @@ if sys.platform == "darwin":
             "CFBundleVersion": VERSION,
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "11.0",
+            # Play on the console (macOS 15+): asked once, for controltogether-pad, which CryptoPad starts
+            "NSLocalNetworkUsageDescription": "CryptoPad finds your PS5, PS4 or ControlTogether game computer on "
+                                              "your network and sends your controller to it when you play there.",
             "NSHumanReadableCopyright": COPYRIGHT,
         },
     )
