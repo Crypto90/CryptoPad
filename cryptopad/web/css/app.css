@@ -261,6 +261,7 @@ dialog#weekly-dialog { width: min(520px, calc(100vw - 40px)); }
 .pill.small { padding: 1px 7px; font-size: 10.5px; }
 .pill-free { color: #b9f5dd; background: rgba(52, 211, 153, 0.14); }
 .pill-own { color: #e5d9ff; background: rgba(167, 123, 255, 0.18); }
+.pill-warn { color: #fde9b0; background: rgba(251, 191, 36, 0.15); }
 
 /* switch */
 .switch { display: inline-flex; align-items: center; gap: 9px; cursor: pointer; color: var(--muted); font-weight: 600; user-select: none; }
@@ -314,6 +315,7 @@ dialog#weekly-dialog { width: min(520px, calc(100vw - 40px)); }
   color: var(--accent);
   font-size: 11px;
 }
+.tab-badge.warn { background: rgba(251, 191, 36, 0.15); color: var(--warn); }
 
 .panel {
   flex: 1;
@@ -502,6 +504,56 @@ details.card summary h3::after { content: "›"; color: var(--faint); transition
 details.card[open] summary h3::after { transform: rotate(90deg); }
 details.card summary span { color: var(--muted); }
 .danger-zone { border-color: rgba(248, 113, 113, 0.22); }
+
+/* your controller: its layout, what CryptoPad hears, Map buttons */
+.pad-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.pad-card-head h3 { margin-bottom: 1px; }
+.pad-card .pad-card-name { color: var(--text); font-weight: 650; font-size: 13.5px; }
+.pad-card-device { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pad-card-actions { margin-top: 14px; gap: 8px; flex-wrap: wrap; }
+.raw { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); }
+.raw-grid { display: flex; flex-direction: column; gap: 10px; }
+.raw-wait { color: var(--faint); font-size: 12.5px; }
+.raw-group { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: start; }
+.raw-title { color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding-top: 4px; }
+.raw-items { display: flex; flex-wrap: wrap; gap: 6px; }
+.raw-b { min-width: 26px; padding: 3px 6px; border-radius: 7px; text-align: center; font-size: 12px; font-weight: 650;
+  font-variant-numeric: tabular-nums; color: var(--muted); background: var(--surface-3); border: 1px solid var(--line-2);
+  transition: background 0.08s, color 0.08s; }
+.raw-b.on { color: #fff; background: linear-gradient(120deg, #7c5cff, #00a9d6); border-color: transparent; }
+.raw-a, .raw-h { display: inline-flex; align-items: center; gap: 7px; padding: 3px 8px; border-radius: 7px; font-size: 12px;
+  background: var(--surface-3); border: 1px solid var(--line-2); color: var(--muted); }
+.raw-a b, .raw-h b { color: var(--text); font-weight: 650; }
+.raw-a em, .raw-h em { font-style: normal; font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
+.raw-a.on, .raw-h.on { border-color: rgba(0, 210, 255, 0.45); color: var(--text); }
+.raw-bar { position: relative; width: 64px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.raw-bar::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: rgba(255, 255, 255, 0.25); }
+.raw-bar span { position: absolute; top: 0; bottom: 0; background: var(--fade); border-radius: 999px; }
+.raw-id { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.raw-id code { font-size: 11.5px; color: var(--text); user-select: all; }
+.raw-id span { flex-basis: 100%; color: var(--faint); }
+
+dialog#map-dialog { width: min(760px, calc(100vw - 40px)); }
+.map-body { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 22px; align-items: center; margin-top: 10px; }
+.map-pic { aspect-ratio: 5 / 4; border-radius: 14px; display: grid; place-items: center; overflow: hidden;
+  border: 1px solid var(--line);
+  background: radial-gradient(60% 60% at 50% 42%, rgba(167, 123, 255, 0.22), rgba(0, 210, 255, 0.06) 60%, transparent 85%),
+              radial-gradient(80% 70% at 50% 40%, #1f2433, #12151c 75%); }
+.map-pic .pad { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.5)); }
+/* the control asked for: a stick glides out and back, a trigger fades in and out */
+.map-pic .pad-piece, .map-pic .pad-layer { transition: transform 0.4s ease, opacity 0.3s ease; }
+.map-progress { height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.map-progress span { display: block; height: 100%; width: 0; background: var(--fade); transition: width 0.3s ease; }
+.map-count { margin-top: 10px; color: var(--faint) !important; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+dialog .map-side h3 { font-size: 21px; margin: 4px 0 4px; letter-spacing: -0.2px; }
+.map-names { color: var(--text) !important; font-weight: 600; min-height: 1.4em; }
+.map-hint { margin-top: 10px; }
+.map-heard { margin-top: 14px; min-height: 1.5em; font-weight: 650; }
+.map-heard.good { color: var(--good) !important; }
+.map-heard.bad { color: var(--warn) !important; }
+dialog .map-actions { margin-top: 20px; }
+dialog .map-actions .row { margin: 0 0 0 auto; gap: 8px; }
+@media (max-width: 640px) { .map-body { grid-template-columns: 1fr; } }
 
 /* ControlTogether, for playing together */
 .together {

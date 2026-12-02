@@ -57,6 +57,7 @@ def start_input(core: Core):
     process = ctx.Process(target=gamepad.run, args=(out_q, cmd_q, stop), name="cryptopad-input", daemon=True)
     process.start()
     core.commands = cmd_q
+    cmd_q.put({"maps": core.pad_maps()})  # your own buttons (Map buttons), per controller
 
     def reader():
         while not core.quit.is_set():
@@ -67,7 +68,10 @@ def start_input(core: Core):
                     core.log("The controller reader stopped; restart CryptoPad.", "error")
                     return
                 continue
-            core.take_pad(state)
+            if state.get("event"):
+                core.take_event(state)  # the Map buttons heard a control; the raw numbers
+            else:
+                core.take_pad(state)
 
     threading.Thread(target=reader, name="input-reader", daemon=True).start()
     return process, stop
