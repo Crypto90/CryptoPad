@@ -1,26 +1,16 @@
-# CryptoPad 0.3.3: play on a console, more free colours, six places
+# CryptoPad 0.3.4: the new skin of the week, and a new licence
 
 ### New
 
-- **Play on a console or a ControlTogether game computer.** CryptoPad's Console tab now sends your
-  controller to a **PS5 or PS4** over Remote Play, or to a **ControlTogether game computer** on your
-  network, while it keeps drawing the controller live in OBS. It finds game computers by itself,
-  pairs once with a PIN, and wakes a sleeping one. CryptoPad does not speak Remote Play itself: it
-  starts **controltogether-pad**, a small program from
-  [ControlTogether](https://github.com/Crypto90/ControlTogether) (AGPL-3.0), which carries the
-  controller through with no picture and no sound on this computer, so it also plays with the TV off.
-  Rumble and the DualSense's trigger effects come back the same way.
-- **More free colours.** The free colours now cover **fifteen** PlayStation controllers and
-  **seventeen** Xbox controllers, the **Elite Series 2** and the Core among them, each under its real
-  name.
+- **New skin this week.** When a new controller skin comes out (each Monday, with ControlTogether's new
+  stream look), CryptoPad shows it once in a window when you open the panel: drawn big, with **Try it on**
+  (on the stage only: OBS keeps your own look) or **Use it** when it is yours. **Not now** closes it for good.
 
-### Better
+### Changed
 
-- **A Ko-fi code now works six times in all**, in ControlTogether and in CryptoPad: each app on each
-  computer counts once. So three computers with both apps, or six with one of them.
-- **All six places taken?** Move the code here with a number sent to your order's e-mail address.
-- **Want to play together?** CryptoPad's Setup points to ControlTogether: friends join your game
-  with a link and play on their own controllers. Free.
+- **Licence: GNU AGPL 3.0**, as ControlTogether's. CryptoPad stays free and open source; whoever runs a
+  changed CryptoPad for others, also as a hosted overlay on the web, has to offer its source. Copies of
+  0.3.3 and before keep the MIT licence they came with.
 
 ### Downloads
 
