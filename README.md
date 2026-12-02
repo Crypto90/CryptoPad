@@ -25,7 +25,7 @@ CryptoPad shows the controller in your hands in an OBS browser source: every but
 as far as you pull them, the sticks where you hold them. It runs on the computer you play on; OBS can
 be on the same one or on a second streaming computer.
 
-- **Any controller.** DualSense, DualShock 4, Xbox, Switch Pro and a few thousand more, by SDL's
+- **Any controller.** DualSense, DualShock 4, Xbox, Switch Pro and about a thousand more, by SDL's
   controller database and the community's list that comes with CryptoPad: the buttons come out right
   on any drawing. One nobody knows you map yourself, once (**Map buttons**). **Automatic** draws the
   controller you hold (a DualSense as the PS5 controller, a DualShock 4 as the PS4 one, an Xbox

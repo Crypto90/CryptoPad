@@ -11,7 +11,7 @@
   hears** shows every button, axis and hat by number as you press them, with the controller's ID to
   send along when you ask for help.
 - **The community's controller list** ([SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB))
-  comes with CryptoPad: a few thousand more controllers read by their real layout.
+  comes with CryptoPad: about a thousand controllers, each read by its real layout.
 
 ### Changed
 
