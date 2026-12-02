@@ -51,10 +51,19 @@ def sdl_library():
 
 def child(out_q, cmd_q, stop, press_q):
     """The input process as CryptoPad runs it, with two virtual joysticks attached when SDL starts."""
+    import faulthandler
+    import sys
+
+    faulthandler.enable()  # a crash inside SDL shows where in the log
+
+    def say(text):
+        print(f"[virtual joysticks] {text}", file=sys.stderr, flush=True)
+
     os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
     import pygame as pg  # noqa: F811
 
     sdl = sdl_library()
+    say(f"SDL {pg.get_sdl_version()} from {sdl._name}")
     sdl.SDL_JoystickAttachVirtualEx.argtypes = [ctypes.POINTER(Desc)]
     sdl.SDL_JoystickOpen.restype = ctypes.c_void_p
     sdl.SDL_JoystickOpen.argtypes = [ctypes.c_int]
@@ -72,6 +81,7 @@ def child(out_q, cmd_q, stop, press_q):
             desc = Desc(version=1, type=kind, naxes=6, nbuttons=16, nhats=1, vendor_id=vendor, product_id=product, name=name)
             index = sdl.SDL_JoystickAttachVirtualEx(ctypes.byref(desc))
             handles[key] = sdl.SDL_JoystickOpen(index)
+            say(f"{key} attached as {index}, open: {bool(handles[key])}")
 
     pg.joystick.init = init
 
@@ -86,7 +96,9 @@ def child(out_q, cmd_q, stop, press_q):
             setter(handles[who], n, v)
 
     threading.Thread(target=driver, daemon=True).start()
+    say("reading")
     gamepad.run(out_q, cmd_q, stop)
+    say("stopped")
 
 
 @pytest.mark.skipif(sdl_library() is None, reason="pygame-ce without SDL's virtual joysticks")
@@ -108,14 +120,14 @@ def test_an_unknown_controller_with_real_sdl():
                 last["state"] = m
             if test(m):
                 return m
-        raise AssertionError(f"no {what}; last state: {last.get('state')}")
+        raise AssertionError(f"no {what}; last state: {last.get('state')}; input process exit code {process.exitcode}")
 
     def press(who, what, n, v, settle=0.15):
         press_q.put((who, what, n, v))
         time.sleep(settle)
 
     try:
-        s = wait_for(lambda m: len(m.get("devices") or []) == 2, "two controllers")
+        s = wait_for(lambda m: len(m.get("devices") or []) == 2, "two controllers", 30.0)  # a new process, SDL starting
         devices = {d["name"]: d for d in s["devices"]}
         gamesir, known = devices["GameSir Tarantula 8K"], devices["Known Pad"]
         assert gamesir["how"] == "guess" and known["how"] == "sdl", s["devices"]
