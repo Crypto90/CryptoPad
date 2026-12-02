@@ -174,7 +174,8 @@ controller has to stay on the computer, for an overlay of a console game.
      lists this computer as "CryptoPad on …", and plugs in an Xbox 360 controller of its own for yours.
      A computer with only the ControlTogether app open is shown too, greyed: set it up as a game
      computer first.
-3. **Play**: a console in rest mode is woken first; a sleeping Linux game computer over Wake-on-LAN.
+3. **Play**: a console in rest mode is woken first; a sleeping game computer over Wake-on-LAN (Windows
+   and Mac ones from ControlTogether 1.0.0 on, Linux and SteamOS before).
    If the console's user has a passcode, CryptoPad asks for it. A game computer that another app plays
    on asks whether to **Take over**; in Desktop Mode, somebody there may have to choose on its screen
    what to share. **Stop playing** gives the controller back; **Rest mode** sends a PlayStation to rest.
