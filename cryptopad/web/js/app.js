@@ -6,7 +6,7 @@ const TOKEN = document.querySelector('meta[name="cryptopad-token"]').content;
 const $ = (id) => document.getElementById(id);
 
 const FAMILIES = [
-  { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, out on the same day as its look. A new one comes every Monday.' },
+  { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, out on the same day as its look. A new one comes every Friday.' },
   { key: 'classic', title: 'Inspired by classics', note: 'Real controllers and colours of their time, never copied: our own names, no logos.' },
   { key: 'own', title: 'Our own', note: 'Materials no controller is made of.' },
 ];
@@ -333,7 +333,7 @@ function renderOffer() {
   if (S.supporter.valid) {
     box.replaceChildren(h('div', { class: 'offer-text' },
       h('h2', { text: 'Every skin is yours' }),
-      h('p', { text: `Thank you for supporting the project! Your key runs until ${S.supporter.until}: every skin, also each new Monday's, is yours in CryptoPad and in ControlTogether.` })));
+      h('p', { text: `Thank you for supporting the project! Your key runs until ${S.supporter.until}: every skin, also each new Friday's, is yours in CryptoPad and in ControlTogether.` })));
     box.classList.add('supporter');
     return;
   }
