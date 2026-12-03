@@ -163,7 +163,8 @@ CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
 <img src="./docs/screenshots/console.png" alt="Console: playing on a Steam Machine, a ControlTogether game computer, a PS5 in rest mode beside it" width="760">
 
-Plug your controller into the computer, and play on your PS5 or PS4 with it over Remote Play, or on a
+Connect your controller to your computer, by cable or Bluetooth, and play on your PS5 or PS4 with it
+over Remote Play, or on a
 ControlTogether game computer, while CryptoPad draws every press in OBS. Only the controller goes
 there. No picture comes back, so you watch the TV or your capture card as always. Handy when the
 controller has to stay on the computer, for an overlay of a console game.
