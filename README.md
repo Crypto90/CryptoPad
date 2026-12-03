@@ -38,8 +38,10 @@ be on the same one or on a second streaming computer.
 - **One purchase, both apps.** A Ko-fi code or a supporter key works in CryptoPad and ControlTogether
   alike. Nobody buys twice.
 - **Try a skin on** before you buy it: it shows on CryptoPad's stage, OBS keeps your own look.
+- **The new skin of the week** comes with a window, once: try it on right there.
 - **Play on the console.** Your controller on this computer plays on your PS5 or PS4 over Remote
-  Play, controller only, and CryptoPad keeps drawing it in OBS.
+  Play, or on a ControlTogether game computer (a Steam Deck, Steam Machine, PC or Mac), controller
+  only, and CryptoPad keeps drawing it in OBS.
 - **Demo mode**: the controller plays by itself while you place it in your scene.
 - **One-click updates** on Windows, macOS and Linux.
 - A clean, transparent overlay page: one browser source, sized as you like, a different controller
@@ -87,10 +89,13 @@ covers the PS5, the PS4 and the Xbox controller, so it follows whichever you hol
 
 - **From our looks**: one in the spirit of each of ControlTogether's stream looks, out on the same day
   as its look. A new look, and with it a new skin, comes **every Friday**. CryptoPad shows next
-  Friday's as a blurred tease, and the new one appears by itself on its day.
+  Friday's as a blurred tease, and the new one appears by itself on its day, with a window that
+  shows it once: **Try it on** there, or **Not now**.
 - **Inspired by classics**: real controllers and colours of their time, never copied: our own names,
   no logos.
 - **Our own**: materials no controller is made of.
+
+<img src="./docs/screenshots/weekly.png" alt="The window for the new skin of the week: Frost Fern, from the look Hoarfrost" width="760">
 
 ### Getting them
 
@@ -155,6 +160,8 @@ code: its key then comes, and renews, by itself.
 CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
 ## Play on the console
+
+<img src="./docs/screenshots/console.png" alt="Console: playing on a Steam Machine, a ControlTogether game computer, a PS5 in rest mode beside it" width="760">
 
 Plug your controller into the computer, and play on your PS5 or PS4 with it over Remote Play, or on a
 ControlTogether game computer, while CryptoPad draws every press in OBS. Only the controller goes
@@ -228,6 +235,8 @@ The panel (`/app`) and everything that changes a setting answer only on your own
 overlay page also on your network, for a second streaming computer.
 
 ## A controller it doesn't know
+
+<img src="./docs/screenshots/setup.png" alt="Setup: the OBS address, Your controller with Map buttons, and a different controller per scene" width="760">
 
 **Setup › Your controller** shows the controller in use and how CryptoPad reads it: **Known layout**,
 **Your own buttons**, or **Layout guessed** for one nobody has a layout for (the Setup tab says so
