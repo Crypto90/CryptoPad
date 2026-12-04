@@ -330,5 +330,7 @@ with a link and play on their own controllers. Free.
   the app.
 - The same skins for everybody in your session; CryptoPad's skins come from there.
 - Your Ko-fi codes and supporter key work in both apps.
+- ControlTogether also on Android phones, tablets and TVs and on iPhone and iPad:
+  [controltogether.com/app](https://controltogether.com/app).
 
 If CryptoPad is on your stream, a coffee keeps it going: [ko-fi.com/crypto90](https://ko-fi.com/crypto90) ♥
