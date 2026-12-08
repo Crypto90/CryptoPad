@@ -808,3 +808,10 @@ dialog .row { margin-top: 18px; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Your Ko-fi e-mail: the linked purchases */
+.kofi-purchases { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.kofi-purchase { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); }
+.kofi-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kofi-words b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kofi-words span { font-size: 0.85em; opacity: 0.75; }

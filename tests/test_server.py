@@ -168,3 +168,18 @@ def test_the_new_skin_of_the_week_is_shown_once(client, core):
     post({"seenSkin": "x" * 65})
     post({"seenSkin": 7})
     assert client.get("/api/state", environ_base=LOCAL).json["seenSkins"] == seen
+
+
+def test_your_kofi_email_routes_are_this_computers_and_need_the_token(client, core):
+    # Not over the network, not without the token
+    assert client.post("/api/kofi/link", json={"email": "a@example.com"}, environ_base=LAN, headers={"X-CryptoPad": core.token}).status_code == 403
+    assert client.post("/api/kofi/link", json={"email": "a@example.com"}, environ_base=LOCAL).status_code == 403
+    token = {"X-CryptoPad": core.token}
+    bad = client.post("/api/kofi/link", json={"email": "no address"}, environ_base=LOCAL, headers=token).json
+    assert bad["ok"] is False and "e-mail address" in bad["text"]
+    short = client.post("/api/kofi/confirm", json={"number": "12"}, environ_base=LOCAL, headers=token).json
+    assert short["ok"] is False and "6 digits" in short["text"]
+    unknown = client.post("/api/kofi/use", json={"ref": "nope"}, environ_base=LOCAL, headers=token).json
+    assert unknown["ok"] is False
+    state = client.get("/api/state", environ_base=LOCAL).json
+    assert state["kofi"] == {"linked": False, "email": "", "waiting": False, "purchases": [], "new": 0}

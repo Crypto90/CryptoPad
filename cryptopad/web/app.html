@@ -121,6 +121,19 @@
           <p class="fine" id="codes-here"></p>
         </div>
 
+        <div class="card form-card" id="kofi-card">
+          <h3>Your Ko-fi e-mail</h3>
+          <p id="kofi-about">Link the address you pay with on Ko-fi, and your purchases show up here without codes: on a new computer, and whatever you buy later. A number comes to that address once; no account, no password, and only this computer knows the address.</p>
+          <form id="kofi-form" class="row">
+            <input id="kofi-input" autocomplete="email" spellcheck="false" placeholder="Your Ko-fi e-mail address" aria-label="Your Ko-fi e-mail address">
+            <button type="submit" class="button primary" id="kofi-go">Send a number</button>
+            <button type="button" class="button" id="kofi-again" hidden>Another address</button>
+          </form>
+          <div class="row" id="kofi-linked-row" hidden><button type="button" class="button" id="kofi-unlink">Unlink</button></div>
+          <p class="result" id="kofi-result" role="status"></p>
+          <div class="kofi-purchases" id="kofi-purchases"></div>
+        </div>
+
         <details class="card form-card">
           <summary><h3>Lost your code?</h3><span>A new one is sent to the e-mail address of your order.</span></summary>
           <form id="lost-form" class="row">
