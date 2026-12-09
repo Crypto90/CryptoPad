@@ -1,23 +1,18 @@
-# CryptoPad 0.3.5: any controller, your own buttons
+# CryptoPad 0.3.6: your Ko-fi purchases without codes
 
 ### New
 
-- **Map buttons.** For a controller CryptoPad doesn't know (only its triggers move in the picture, or
-  its buttons come out wrong): **Setup › Your controller › Map buttons** lights up one control at a time
-  on the picture. Press it once and CryptoPad goes on by itself; **Skip** any your controller doesn't
-  have. Saved for that controller model and used from then on; **Standard buttons** goes back.
-- **Your controller** in Setup: the controller in use, and whether CryptoPad knows its layout, reads it
-  with your own buttons, or only guesses them (then the Setup tab says so too). **What CryptoPad
-  hears** shows every button, axis and hat by number as you press them, with the controller's ID to
-  send along when you ask for help.
-- **The community's controller list** ([SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB))
-  comes with CryptoPad: about a thousand controllers, each read by its real layout.
+- **Your Ko-fi e-mail.** Under **Supporter & purchases › Your Ko-fi e-mail**, link the address you pay
+  with on Ko-fi: a number of six digits comes to it once, you type it in, and what you bought shows up
+  there without a code, on a new computer too, and whatever you buy later. No account, no password: only
+  this computer knows the address. **Use it here** takes a purchase onto this computer (it counts as one
+  of the code's six places, as redeeming does), **Unlink** forgets the address. The same link works in
+  ControlTogether, where you can also give a purchase to a friend.
 
 ### Changed
 
-- **The controller in use is shown.** With more than one connected, or one that shows up twice (some
-  wireless receivers do), OBS shows the one you last pressed a button on, unless you choose one in Setup.
-- The log names each controller as it connects, and says when CryptoPad only guesses its buttons.
+- A purchase with one skin to choose reads **One controller skin of your choice**.
+- **Remove this computer from my purchases** also unlinks your Ko-fi e-mail here.
 
 ### Downloads
 
