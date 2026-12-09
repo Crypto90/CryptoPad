@@ -422,7 +422,32 @@ function renderPurchases() {
   $('key').placeholder = k.state === 'none' ? 'psrpt-s1.…' : 'A key is saved · paste another to replace it';
   $('support-link').href = S.links.support;
   $('codes-here').textContent = S.codes.length ? 'Codes on this computer: ' + S.codes.map((c) => '…' + c).join(', ') : '';
+  renderKofi();
   for (const b of document.querySelectorAll('.form-card button[type="submit"], #release')) b.disabled = !!S.busy;
+}
+
+// Your Ko-fi e-mail (ControlTogether's docs/kofi-link.md): the address once, a number, then the purchases
+function renderKofi() {
+  const k = S.kofi || { linked: false, purchases: [] };
+  $('kofi-form').hidden = k.linked;
+  $('kofi-linked-row').hidden = !k.linked;
+  $('kofi-again').hidden = !k.waiting;
+  $('kofi-input').placeholder = k.waiting ? 'Number from the e-mail' : 'Your Ko-fi e-mail address';
+  $('kofi-input').inputMode = k.waiting ? 'numeric' : 'email';
+  $('kofi-input').autocomplete = k.waiting ? 'one-time-code' : 'email';
+  $('kofi-go').textContent = k.waiting ? 'Link' : 'Send a number';
+  if (k.linked) {
+    $('kofi-about').textContent = `Linked to ${k.email || 'your address'}. What you buy on Ko-fi with it shows up here by itself. Giving a purchase to a friend is in ControlTogether, in their chat.`;
+  }
+  $('kofi-purchases').replaceChildren(...(k.linked ? k.purchases : []).map((p) => h('div', { class: 'kofi-purchase' },
+    h('div', { class: 'kofi-words' }, h('b', { text: (p.isNew ? '✨ ' : '') + p.name }), h('span', { text: p.state })),
+    p.canUse ? h('button', { type: 'button', class: 'button primary', disabled: !!S.busy, onclick: async (e) => {
+      e.target.disabled = true;
+      const r = await api('/api/kofi/use', { ref: p.ref });
+      $('kofi-result').textContent = r.text || '';
+      $('kofi-result').className = 'result ' + (r.ok ? 'good' : 'bad');
+    } }, 'Use it here') : null)));
+  if (k.linked && k.new && !document.hidden && document.querySelector('[data-panel="purchases"]:not([hidden])')) api('/api/kofi/seen');
 }
 
 function bindForm(formId, path, fields, resultId, after) {
@@ -1146,6 +1171,26 @@ function wire() {
       $('move-card').open = true;
       $('move-code').value = $('code').value;
     }
+  });
+  $('kofi-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const k = S.kofi || {};
+    const value = $('kofi-input').value;
+    $('kofi-result').textContent = 'One moment…';
+    $('kofi-result').className = 'result';
+    const r = k.waiting ? await api('/api/kofi/confirm', { number: value }) : await api('/api/kofi/link', { email: value });
+    $('kofi-result').textContent = r.text || (r.ok ? 'Done.' : 'That did not work.');
+    $('kofi-result').className = 'result ' + (r.ok ? 'good' : 'bad');
+    if (r.ok) $('kofi-input').value = '';
+  });
+  $('kofi-again').addEventListener('click', () => {
+    $('kofi-result').textContent = '';
+    api('/api/kofi/restart');
+  });
+  $('kofi-unlink').addEventListener('click', async () => {
+    const r = await api('/api/kofi/unlink');
+    $('kofi-result').textContent = r.text || '';
+    $('kofi-result').className = 'result ' + (r.ok ? 'good' : 'bad');
   });
   bindForm('lost-form', '/api/lost', { email: 'lost-email' }, 'lost-result');
   bindForm('move-form', '/api/move', { code: 'move-code', email: 'move-email' }, 'move-result');

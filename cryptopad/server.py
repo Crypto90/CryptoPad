@@ -543,6 +543,39 @@ def create_app(core: Core) -> Flask:
     def move_confirm():
         return purchase(lambda d: core.skins.move_confirm(str(d.get("code", "")), str(d.get("number", ""))))
 
+    # Your Ko-fi e-mail (ControlTogether's docs/kofi-link.md): no account, a number to the address once
+    @app.post("/api/kofi/link")
+    @local_only
+    def kofi_link():
+        return purchase(lambda d: core.skins.link(str(d.get("email", ""))))
+
+    @app.post("/api/kofi/confirm")
+    @local_only
+    def kofi_confirm():
+        return purchase(lambda d: core.skins.link_confirm(str(d.get("number", ""))))
+
+    @app.post("/api/kofi/use")
+    @local_only
+    def kofi_use():
+        return purchase(lambda d: core.skins.use(str(d.get("ref", ""))))
+
+    @app.post("/api/kofi/unlink")
+    @local_only
+    def kofi_unlink():
+        return purchase(lambda d: core.skins.unlink())
+
+    @app.post("/api/kofi/restart")
+    @local_only
+    def kofi_restart():
+        core.skins.restart_link()
+        return purchase(lambda d: {"ok": True})
+
+    @app.post("/api/kofi/seen")
+    @local_only
+    def kofi_seen():
+        core.skins.seen_purchases()
+        return purchase(lambda d: {"ok": True})
+
     @app.post("/api/update/check")
     @local_only
     def update_check():

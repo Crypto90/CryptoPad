@@ -138,6 +138,11 @@ def defaults() -> dict:
         "skins_owned": [],
         "codes": [],
         "skin_credits": {},
+        # Your Ko-fi e-mail (ControlTogether's docs/kofi-link.md): the address as typed here (shown
+        # on this computer only), whether this installation is linked, the purchases already seen
+        "kofi_email": "",
+        "kofi_linked": False,
+        "kofi_seen": [],
         "seen_skins": [],
         "pad_maps": {},
         "migrated_from": "",
@@ -195,11 +200,14 @@ class Settings:
         from .ownership import installation_public, new_installation_seed
         if not installation_public(self.data.get("inst_seed") or ""):
             self.data["inst_seed"] = new_installation_seed()
-        for k in ("skins_owned", "codes", "seen_skins", "proofs"):
+        for k in ("skins_owned", "codes", "seen_skins", "proofs", "kofi_seen"):
             if not isinstance(self.data.get(k), list):
                 self.data[k] = []
         if not isinstance(self.data.get("skin_credits"), dict):
             self.data["skin_credits"] = {}
+        if not isinstance(self.data.get("kofi_email"), str):
+            self.data["kofi_email"] = ""
+        self.data["kofi_linked"] = self.data.get("kofi_linked") is True
         self.data["pad_maps"] = clean_pad_maps(self.data.get("pad_maps"))
         try:
             self.data["port"] = max(1024, min(65535, int(self.data.get("port", 5001))))

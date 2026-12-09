@@ -27,6 +27,7 @@ from .looksserver import LooksServer, ServerError
 from .skinfile import SkinError, read_skin_file
 
 _ID = re.compile(r"[a-z0-9][a-z0-9-]{0,39}\Z")
+_REF = re.compile(r"[0-9a-f]{16}\Z")  # a purchase linked by e-mail: the first 16 hex digits of its code's hash
 _KOFI = re.compile(r"[a-z0-9]{1,40}\Z")
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _CODE_CHARS = re.compile(r"[2-9A-HJ-NP-Z]{16}\Z")
@@ -87,6 +88,9 @@ class Skins:
         self.fetching = 0
         self.fetched_at = 0.0
         self.busy = ""          # what a purchase action is doing now
+        self.look_names = {}    # look id -> its name, from the list
+        self.purchases = []     # the linked address's purchases (link_confirm, purchases), never a code
+        self.kofi_waiting = False  # a number went to the address: the next is to type it
         self._load_kept()
 
     # -------------------------------------------------------------- change notes
@@ -218,6 +222,7 @@ class Skins:
             self._take_catalogue(answer)
             self._fetch_files()
             self._sync_codes()
+            self._sync_purchases()
             self._sync_proofs()
             self._renew_if_due()
         finally:
@@ -230,6 +235,7 @@ class Skins:
         for look in answer.get("looks", []) if isinstance(answer.get("looks"), list) else []:
             if isinstance(look, dict) and _ID.match(str(look.get("id", ""))):
                 looks[look["id"]] = look
+        self.look_names = {k: str(v.get("name") or k)[:60] for k, v in looks.items()}
 
         def kofi_of(item) -> str:
             code = str(item.get("kofi", "")).lower() if isinstance(item, dict) else ""
@@ -367,6 +373,10 @@ class Skins:
         """What each redeemed code holds now: another computer may have chosen with it meanwhile."""
         for code in self.settings.get("codes"):
             try:
+                # A purchase used through the e-mail link has no code here: asked for by its ref
+                if code.startswith("ref:"):
+                    self._take_answer(code, self.server.post("use", ref=code[4:], owner=self.settings.get("owner"), inst=self.inst()))
+                    continue
                 self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner"), inst=self.inst()))
             except ServerError as e:
                 if e.status in (404, 410):
@@ -438,7 +448,8 @@ class Skins:
             return {"ok": False, "text": "This skin cannot be chosen."}
 
         def work():
-            self._take_answer(code, self.server.post("choose", code=code, owner=self.settings.get("owner"), skin=skin_id, inst=self.inst()))
+            which = {"ref": code[4:]} if code.startswith("ref:") else {"code": code}
+            self._take_answer(code, self.server.post("choose", **which, owner=self.settings.get("owner"), skin=skin_id, inst=self.inst()))
             self.log(f"Chose {self.name_of(skin_id)} with the code ending in {code_end}.", "success")
             return {"ok": True, "text": f"{self.name_of(skin_id)} is yours for good."}
 
@@ -456,7 +467,9 @@ class Skins:
     def release(self) -> dict:
         def work():
             answer = self.server.post("release", owner=self.settings.get("owner"))
-            self.settings.update(codes=[], skin_credits={}, skins_owned=[], proofs=[],
+            # The server forgets the link of a computer given up too
+            self.purchases = []
+            self.settings.update(codes=[], skin_credits={}, skins_owned=[], proofs=[], kofi_linked=False, kofi_seen=[],
                                  **({"supporter_key": "", "supporter_from_code": False}
                                     if self.settings.get("supporter_from_code") else {}))
             n = answer.get("released", 0)
@@ -494,6 +507,156 @@ class Skins:
             return {"ok": True, "text": "The code is moved here, in the place of the computer used longest ago."}
 
         return self._act("moving a code", work)
+
+    # -------------------------------------------------------------- your Ko-fi e-mail (ControlTogether's docs/kofi-link.md)
+
+    def _take_purchases(self, answer: dict):
+        got = []
+        for p in answer.get("purchases", []) if isinstance(answer.get("purchases"), list) else []:
+            if not isinstance(p, dict) or not _REF.match(str(p.get("ref", ""))):
+                continue
+
+            def ids(v):
+                return [x for x in v if isinstance(x, str) and _ID.match(x)] if isinstance(v, list) else []
+
+            def count(v):
+                return v if isinstance(v, int) and v >= 0 else 0
+
+            got.append({"ref": p["ref"], "looks": ids(p.get("looks")), "skins": ids(p.get("skins")),
+                        "skin_credits": count(p.get("skin_credits")), "member": str(p.get("member") or "")[:40],
+                        "used": count(p.get("used")), "most": count(p.get("most")), "here": p.get("here") is True,
+                        "given": p.get("given") is True})
+        with self.lock:
+            self.purchases = got
+
+    def _sync_purchases(self):
+        """What the linked address bought: new purchases show up by themselves."""
+        if not self.settings.get("kofi_linked"):
+            return
+        try:
+            self._take_purchases(self.server.post("purchases", owner=self.settings.get("owner")))
+        except ServerError as e:
+            if e.body.get("code") == "not_linked":
+                self.settings.update(kofi_linked=False)
+                with self.lock:
+                    self.purchases = []
+        self._changed()
+
+    def link(self, email: str) -> dict:
+        address = (email or "").strip()
+        if not re.fullmatch(r"[^\s@]+@[^\s@.][^\s@]*\.[^\s@]+", address) or len(address) > 254:
+            return {"ok": False, "text": "That is not an e-mail address. Type the one you pay with on Ko-fi."}
+
+        def work():
+            self.server.post("link", owner=self.settings.get("owner"), email=address)
+            self.settings.update(kofi_email=address)
+            self.kofi_waiting = True
+            return {"ok": True, "text": "If this address bought something on Ko-fi, a number is on its way to it. Type it here within an hour."}
+
+        result = self._act("linking your Ko-fi e-mail", work)
+        if not result["ok"] and result.get("code") == "unavailable":
+            result["text"] = "The skins server cannot link purchases yet."
+        return result
+
+    def link_confirm(self, number: str) -> dict:
+        digits = re.sub(r"\s+", "", number or "")
+        if not re.fullmatch(r"\d{6}", digits):
+            return {"ok": False, "text": "The number from the e-mail has 6 digits."}
+
+        def work():
+            answer = self.server.post("link_confirm", owner=self.settings.get("owner"), number=digits)
+            self._take_purchases(answer)
+            self.kofi_waiting = False
+            # What was there before linking is not new
+            self.settings.update(kofi_linked=True, kofi_seen=[p["ref"] for p in self.purchases])
+            n = len(self.purchases)
+            self.log("This computer is linked to your Ko-fi e-mail.", "success")
+            return {"ok": True, "text": f"Linked: {n} purchase{'s' if n != 1 else ''} found." if n
+                    else "Linked. What you buy on Ko-fi with this address shows up here."}
+
+        result = self._act("linking your Ko-fi e-mail", work)
+        if not result["ok"]:
+            code = result.get("code", "")
+            if code in ("tries", "expired", "none"):
+                self.kofi_waiting = False
+                result["text"] = "This number no longer works. Ask for a new one."
+        return result
+
+    def use(self, ref: str) -> dict:
+        """A linked purchase used here: taken as its code would be ("ref:<ref>" stands for the code)."""
+        if not _REF.match(ref or ""):
+            return {"ok": False, "text": "This purchase is not known."}
+
+        def work():
+            got = self._take_answer("ref:" + ref, self.server.post("use", ref=ref, owner=self.settings.get("owner"), inst=self.inst()))
+            self._take_purchases(self.server.post("purchases", owner=self.settings.get("owner")))
+            names = [self.name_of(s) for s in got["added"]]
+            parts = []
+            if names:
+                parts.append("Yours here now: " + ", ".join(names) + ".")
+            if got["credits"]:
+                parts.append(f"{got['credits']} skin{'s' if got['credits'] != 1 else ''} to choose: pick them under Skins.")
+            if got["member"] == "active":
+                parts.append("Your supporter key is in place: every skin is yours.")
+            if got["looks"] and not parts:
+                parts.append("This purchase holds stream looks: they are for ControlTogether.")
+            return {"ok": True, "text": " ".join(parts) or "It's yours here."}
+
+        return self._act("using a purchase", work)
+
+    def unlink(self) -> dict:
+        def work():
+            self.server.post("unlink", owner=self.settings.get("owner"))
+            self.settings.update(kofi_linked=False, kofi_seen=[])
+            with self.lock:
+                self.purchases = []
+            self.kofi_waiting = False
+            return {"ok": True, "text": "Unlinked. What you use here stays."}
+
+        return self._act("unlinking", work)
+
+    def restart_link(self):
+        self.kofi_waiting = False
+        self._changed()
+
+    def seen_purchases(self):
+        seen = list(self.settings.get("kofi_seen"))
+        for p in self.purchases:
+            if p["ref"] not in seen:
+                seen.append(p["ref"])
+        self.settings.update(kofi_seen=seen[-500:])
+        self._changed()
+
+    def purchase_name(self, p: dict) -> str:
+        if p["member"]:
+            return "Membership: " + p["member"]
+        skins = [self.name_of(s) for s in p["skins"]]
+        if p["looks"]:
+            looks = ", ".join(self.look_names.get(i, i) for i in p["looks"])
+            return looks + (" with " + ", ".join(skins) if skins else "")
+        if p["skin_credits"]:
+            return f"Any {p['skin_credits'] + len(p['skins'])} controller skins"
+        return ", ".join(skins) or "A Ko-fi purchase"
+
+    def kofi_state(self) -> dict:
+        seen = set(self.settings.get("kofi_seen"))
+        with self.lock:
+            purchases = [dict(p) for p in self.purchases]
+        out = []
+        for p in purchases:
+            if p["given"]:
+                state = "Given away"
+            elif p["here"]:
+                state = "Yours here" + (f", and on {p['used'] - 1} more device{'s' if p['used'] - 1 != 1 else ''}" if p["used"] > 1 else "")
+            elif p["used"]:
+                state = f"In use on {p['used']} device{'s' if p['used'] != 1 else ''}"
+            else:
+                state = "Not used yet"
+            out.append({"ref": p["ref"], "name": self.purchase_name(p), "state": state,
+                        "canUse": not p["here"] and not p["given"] and p["used"] < p["most"],
+                        "isNew": p["ref"] not in seen and not p["here"] and not p["given"] and p["used"] == 0})
+        return {"linked": bool(self.settings.get("kofi_linked")), "email": self.settings.get("kofi_email"),
+                "waiting": self.kofi_waiting, "purchases": out, "new": sum(1 for p in out if p["isNew"])}
 
     # -------------------------------------------------------------- for the window
 
@@ -546,5 +709,6 @@ class Skins:
                 "supporter": {k: status[k] for k in ("state", "valid", "until", "text")},
                 "supporterFromCode": bool(self.settings.get("supporter_from_code")),
                 "credits": [{"code": c[-4:], "left": n} for c, n in self.settings.get("skin_credits").items() if n > 0],
-                "codes": [c[-4:] for c in self.settings.get("codes")],
+                "codes": [c[-4:] for c in self.settings.get("codes") if not c.startswith("ref:")],
+                "kofi": self.kofi_state(),
             }
