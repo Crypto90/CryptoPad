@@ -183,3 +183,11 @@ def test_your_kofi_email_routes_are_this_computers_and_need_the_token(client, co
     assert unknown["ok"] is False
     state = client.get("/api/state", environ_base=LOCAL).json
     assert state["kofi"] == {"linked": False, "email": "", "waiting": False, "purchases": [], "new": 0}
+
+
+def test_a_purchase_is_named_in_words_one_skin_or_several(core):
+    # A code with one skin to choose is not "Any 1 controller skins"
+    one = {"member": "", "looks": [], "skins": [], "skin_credits": 1}
+    four = {"member": "", "looks": [], "skins": ["test-skin"], "skin_credits": 3}
+    assert core.skins.purchase_name(one) == "One controller skin of your choice"
+    assert core.skins.purchase_name(four) == "Any 4 controller skins"

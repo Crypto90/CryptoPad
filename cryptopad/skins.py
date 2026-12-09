@@ -635,7 +635,8 @@ class Skins:
             looks = ", ".join(self.look_names.get(i, i) for i in p["looks"])
             return looks + (" with " + ", ".join(skins) if skins else "")
         if p["skin_credits"]:
-            return f"Any {p['skin_credits'] + len(p['skins'])} controller skins"
+            n = p["skin_credits"] + len(p["skins"])
+            return "One controller skin of your choice" if n == 1 else f"Any {n} controller skins"
         return ", ".join(skins) or "A Ko-fi purchase"
 
     def kofi_state(self) -> dict:
