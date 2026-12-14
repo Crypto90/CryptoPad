@@ -6,7 +6,7 @@ const TOKEN = document.querySelector('meta[name="cryptopad-token"]').content;
 const $ = (id) => document.getElementById(id);
 
 const FAMILIES = [
-  { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, out on the same day as its look. A new one comes every Friday.' },
+  { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, named like it and out on the same day. A new one comes every Friday.' },
   { key: 'classic', title: 'Inspired by classics', note: 'Real controllers and colours of their time, never copied: our own names, no logos.' },
   { key: 'own', title: 'Our own', note: 'Materials no controller is made of.' },
 ];
@@ -157,7 +157,9 @@ function renderNow() {
   if (look.startsWith('skin:')) {
     const skin = skinById(look.slice(5));
     title = skin ? skin.name : look.slice(5);
-    sub = skin && skin.lookName ? 'Skin from the look ' + skin.lookName : 'Controller skin';
+    // A look's skin carries its look's name (one name for the whole set): the name once, then what it is
+    sub = !skin || !skin.lookName ? 'Controller skin'
+      : skin.lookName === skin.name ? 'Skin of the look of the same name' : 'Skin from the look ' + skin.lookName;
     badge = S.supporter.valid && !(skin && skin.bought) ? 'Supporter' : 'Yours';
   } else {
     const now = S.colourNow[shapeNow()];
@@ -314,7 +316,9 @@ function skinCard(skin, shape) {
         title: `The look ${skin.lookName} and this skin together for 5 €: the look's item on Ko-fi, "With its controller skin".`,
         onclick: (e) => e.stopPropagation() }) : null);
   }
-  const sub = skin.family === 'look' && skin.lookName ? 'From ' + skin.lookName : (skin.about || '');
+  // Its look's name only where it differs from its own: a look's skin is called like its look
+  const sub = skin.family === 'look' && skin.lookName && skin.lookName !== skin.name ? 'From ' + skin.lookName
+    : (skin.about || (skin.family === 'look' ? 'Skin of the look of the same name' : ''));
   return h('div', {
     class: 'pick skin' + (inUse ? ' in-use' : '') + (skin.owned ? ' owned' : ''),
     tabindex: '0', role: 'button', title: skin.about || skin.name,
@@ -1124,8 +1128,9 @@ function showWeekly() {
   $('weekly-title').textContent = skin.name;
   $('weekly-pic').replaceChildren(h('img', {
     src: `/sprite/${encodeURIComponent(skin.id)}/${skin.version}/${shapeNow()}/rest.svg`, alt: skin.name }));
-  const from = skin.family === 'look' && skin.lookName
-    ? `In the spirit of ${skin.lookName}, this week's new stream look in ControlTogether. ` : '';
+  const from = skin.family !== 'look' || !skin.lookName ? ''
+    : skin.lookName === skin.name ? 'Made for this week\'s new stream look in ControlTogether, and named like it. '
+      : `In the spirit of ${skin.lookName}, this week's new stream look in ControlTogether. `;
   $('weekly-text').textContent = from + (skin.owned
     ? (supporter ? 'Included for you as a supporter.' : 'It is yours.')
     : 'Try it on here: OBS keeps your own look. 3 € on Ko-fi, or included for supporters.');
