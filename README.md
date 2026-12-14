@@ -87,15 +87,15 @@ Until you pick a PS4 or Xbox colour, that controller is drawn in the one nearest
 The skins are the project's own drawings, made for ControlTogether and shared with CryptoPad. Each
 covers the PS5, the PS4 and the Xbox controller, so it follows whichever you hold.
 
-- **From our looks**: one in the spirit of each of ControlTogether's stream looks, out on the same day
-  as its look. A new look, and with it a new skin, comes **every Friday**. CryptoPad shows next
+- **From our looks**: one in the spirit of each of ControlTogether's stream looks, named like it and out
+  on the same day. A new look, and with it a new skin, comes **every Friday**. CryptoPad shows next
   Friday's as a blurred tease, and the new one appears by itself on its day, with a window that
   shows it once: **Try it on** there, or **Not now**.
 - **Inspired by classics**: real controllers and colours of their time, never copied: our own names,
   no logos.
 - **Our own**: materials no controller is made of.
 
-<img src="./docs/screenshots/weekly.png" alt="The window for the new skin of the week: Frost Fern, from the look Hoarfrost" width="760">
+<img src="./docs/screenshots/weekly.png" alt="The window for the new skin of the week: Lighthouse, made for the stream look of the same name" width="760">
 
 ### Getting them
 
