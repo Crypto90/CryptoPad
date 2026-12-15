@@ -717,8 +717,56 @@ function renderObs() {
   $('lan-card').hidden = !S.urls.lan;
   if (S.urls.lan) $('url-lan').textContent = S.urls.lan;
   $('hide-idle').checked = S.hideIdle;
+  renderSound();
   $('demo').checked = S.demo;
   renderPadCard();
+}
+
+// ------------------------------------------------------------------ the button sounds (played by the overlay)
+
+let volumeHeld = 0;      // while the slider is moved, the saved level does not pull it back
+let volumeTimer = 0;
+
+function showVolume(v) {
+  $('press-volume-value').textContent = `${Math.round(v)} %`;
+  $('press-volume').style.setProperty('--fill', `${Math.round(v)}%`);
+}
+
+function renderSound() {
+  const sound = S.sound || { on: true, volume: 50 };
+  $('press-sounds').checked = sound.on;
+  $('press-volume').disabled = !sound.on;
+  $('press-volume-row').classList.toggle('off', !sound.on);
+  if (Date.now() > volumeHeld) {
+    $('press-volume').value = sound.volume;
+    showVolume(sound.volume);
+  }
+}
+
+function wireSound() {
+  $('press-sounds').addEventListener('change', (e) => {
+    $('press-volume').disabled = !e.target.checked;
+    $('press-volume-row').classList.toggle('off', !e.target.checked);
+    api('/api/settings', { pressSounds: e.target.checked });
+  });
+  const slider = $('press-volume');
+  // OBS hears the level while it moves (at most every 150 ms), the last one when it is let go
+  slider.addEventListener('input', () => {
+    volumeHeld = Date.now() + 1500;
+    showVolume(slider.value);
+    if (!volumeTimer) {
+      volumeTimer = setTimeout(() => {
+        volumeTimer = 0;
+        api('/api/settings', { pressVolume: Number(slider.value) });
+      }, 150);
+    }
+  });
+  slider.addEventListener('change', () => {
+    volumeHeld = Date.now() + 1500;
+    clearTimeout(volumeTimer);
+    volumeTimer = 0;
+    api('/api/settings', { pressVolume: Number(slider.value) });
+  });
 }
 
 // ------------------------------------------------------------------ your controller: its layout, Map buttons
@@ -1159,6 +1207,7 @@ function wire() {
   }
   $('demo').addEventListener('change', (e) => api('/api/settings', { demo: e.target.checked }));
   $('hide-idle').addEventListener('change', (e) => api('/api/settings', { hideIdle: e.target.checked }));
+  wireSound();
   $('device').addEventListener('change', (e) => api('/api/settings', { device: e.target.value === '' ? null : Number(e.target.value) }));
   wireMapper();
   $('copy-top').addEventListener('click', () => copy(S.urls.local));

@@ -6,8 +6,14 @@
 //   ?skin=<name>             CryptoPad 0.2's skin names ("Xbox (blue)", "PS5 (black)")
 //   ?hide=0|1                hide the controller while none is connected
 //   ?margin=<px>             room around the controller
+//   ?sound=0                 this source silent (the button sounds play in one source of a scene)
+//
+// The button sounds: the presses of the controller drawn here, heard in the stream (presssounds.js, as
+// ControlTogether plays them), in time with the picture. On by default, how loud under Setup › Button sounds;
+// OBS takes them into the stream with "Control audio via OBS".
 
 import { Pad, fetchDrawing, listen, shapeFor } from './pad.js';
+import { PressSounds } from './presssounds.js';
 
 const params = new URLSearchParams(location.search);
 const forced = { shape: params.get('shape'), look: params.get('look'), hide: params.get('hide') };
@@ -18,15 +24,36 @@ if (legacy && /^(PS4|PS5|Xbox)( \([a-z0-9 ]+\))?$/.test(legacy)) {
   if (!forced.shape && !legacy.startsWith('PS5')) forced.shape = legacy.startsWith('PS4') ? 'ds4' : 'xb';
 }
 const margin = Math.max(0, Math.min(400, Number(params.get('margin')) || 12));
+const silent = params.get('sound') === '0';
 
 const stage = document.getElementById('stage');
-let settings = { shape: '', look: 'colours', hideIdle: true };
+let settings = { shape: '', look: 'colours', hideIdle: true, sound: { on: true, volume: 50 } };
 let state = null;
 let pad = null;
 let shown = '';
 let building = 0;
 let kind = 0;        // the controller last held: kept while none is connected
 let frame = 0;
+
+// The controller kind each drawing sounds as (presssounds.js: 1 DualSense, 4 DualShock 4, 2 Xbox)
+const SOUNDS_AS = { ds: 1, ds4: 4, xb: 2 };
+const presses = new PressSounds();
+window.cryptopadPresses = presses;  // for a look from the browser's console
+
+function configureSound(sound) {
+  settings.sound = sound || settings.sound;
+  presses.configure({ on: !silent && !!(settings.sound && settings.sound.on), volume: settings.sound && settings.sound.volume });
+}
+
+/** Every state the overlay draws: its presses and releases heard. Nobody's presses are left out (-1), as on a stream. */
+function hear(p) {
+  if (!presses.on) return;
+  if (!p || !p.connected) {
+    presses.forget();  // put away: what it holds when it comes back makes no sound
+    return;
+  }
+  presses.look({ 0: p }, [{ slot: 0, controller: SOUNDS_AS[chosenShape()] }], -1, () => 0);
+}
 
 function chosenShape() {
   const s = forced.shape && forced.shape !== 'auto' ? forced.shape : (forced.shape === 'auto' ? '' : settings.shape);
@@ -71,6 +98,7 @@ async function loadSettings() {
     const r = await fetch('/api/overlay', { cache: 'no-store' });
     const s = await r.json();
     settings = s;
+    configureSound(s.sound);
     if (!state) state = s.pad;
     if (state && state.kind) kind = state.kind;
   } catch (e) {
@@ -89,6 +117,7 @@ listen({
       kind = p.kind;
       build();
     }
+    hear(p);  // at once, the picture follows at the next frame
     if (!frame) {
       frame = requestAnimationFrame(() => {
         frame = 0;
@@ -99,6 +128,9 @@ listen({
   },
   look() {
     loadSettings();
+  },
+  sound(s) {
+    configureSound(s);
   },
 });
 loadSettings();
