@@ -137,7 +137,10 @@ def test_rules_as_controltogethers():
         if os.environ.get("CI"):
             pytest.fail("Node is needed for the button sounds' rules (GitHub's runners have it)")
         pytest.skip("no Node here")
-    done = subprocess.run([node, "--test", os.path.join(ROOT, "tests", "js", "presssounds.test.mjs")],
+    # TAP whatever Node's default report is (newer ones print another summary when not on a terminal)
+    done = subprocess.run([node, "--test", "--test-reporter=tap", os.path.join(ROOT, "tests", "js", "presssounds.test.mjs")],
                           capture_output=True, text=True, timeout=120)
     assert done.returncode == 0, done.stdout[-4000:] + done.stderr[-2000:]
-    assert re.search(r"^# pass (\d+)", done.stdout, re.M).group(1) == re.search(r"^# tests (\d+)", done.stdout, re.M).group(1)
+    tests = re.search(r"^# tests (\d+)", done.stdout, re.M)
+    passed = re.search(r"^# pass (\d+)", done.stdout, re.M)
+    assert tests and passed and int(tests.group(1)) >= 20 and passed.group(1) == tests.group(1), done.stdout[-2000:]
