@@ -9,6 +9,14 @@ colour of 9 x 7 pixels), never its name or file.
 A skin is yours while you have a valid supporter key, or for good once a Ko-fi code that covers it
 was redeemed here. Codes, keys and the "any 4" choices are the same as ControlTogether's: one
 purchase works in both apps.
+
+Two kinds are had only one way, as in ControlTogether (its docs/controller-skins.md):
+- Matching skins come in sets ("set" on each skin, "sets" in the list: for two or four friends): a set's
+  Ko-fi item gives a code for each friend, every code the whole set. Never sold on their own, never
+  chosen with "any 4" credits (the server answers 403 "set"); included for supporters as any skin.
+- An earned skin (Kindred, "earned": true in the list and in its signed file) is never sold and never
+  a supporter's by the key: only a code or proof that covers it makes it yours (the server answers
+  choose with 403 "earned").
 """
 
 from __future__ import annotations
@@ -32,7 +40,7 @@ _KOFI = re.compile(r"[a-z0-9]{1,40}\Z")
 _DAY = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
 _CODE_CHARS = re.compile(r"[2-9A-HJ-NP-Z]{16}\Z")
 _FILE = re.compile(r"([a-z0-9][a-z0-9-]{0,39})-v([0-9]{1,6})\.psrptskin\Z")
-FAMILIES = ("look", "classic", "own")
+FAMILIES = ("look", "friends", "matching", "classic", "own")
 REFRESH_EVERY = 6 * 3600
 RENEW_AHEAD = 5 * 86400
 
@@ -179,8 +187,21 @@ class Skins:
             return True
         return not self.proofs_needed() and skin_id in (self.settings.get("skins_owned") or [])
 
+    def earned(self, skin_id: str) -> bool:
+        """An earned skin (Kindred): the list or its signed file says so. Never a supporter's by the key."""
+        with self.lock:
+            entry = self.files.get(skin_id)
+            if entry and entry["skin"].get("earned") is True:
+                return True
+            return any(i["id"] == skin_id and i.get("earned") is True for i in self.items)
+
+    def in_set(self, skin_id: str) -> str:
+        """The set of matching skins this one belongs to ('' none): it comes only with its set."""
+        with self.lock:
+            return next((i.get("set") or "" for i in self.items if i["id"] == skin_id), "")
+
     def owned(self, skin_id: str) -> bool:
-        return self.supporter_status()["valid"] or self.bought(skin_id)
+        return (self.supporter_status()["valid"] and not self.earned(skin_id)) or self.bought(skin_id)
 
     def skin(self, skin_id: str):
         with self.lock:
@@ -241,6 +262,14 @@ class Skins:
             code = str(item.get("kofi", "")).lower() if isinstance(item, dict) else ""
             return code if _KOFI.match(code) else ""
 
+        # The sets of matching skins that are out: for two or four friends, a code each
+        sets = {}
+        for st in answer.get("sets", []) if isinstance(answer.get("sets"), list) else []:
+            of = st.get("of") if isinstance(st, dict) else None
+            if isinstance(st, dict) and _ID.match(str(st.get("id", ""))) and of in (2, 4) and not isinstance(of, bool):
+                sets[st["id"]] = {"id": st["id"], "name": str(st.get("name") or st["id"])[:60], "of": of,
+                                  "kofi": kofi_of(st), "about": str(st.get("about", ""))[:240]}
+
         fresh = []
         for s in answer.get("skins", []) if isinstance(answer.get("skins"), list) else []:
             if not isinstance(s, dict) or not _ID.match(str(s.get("id", ""))):
@@ -249,17 +278,33 @@ class Skins:
             look = looks.get(look_id, {})
             version = s.get("version", 1)
             day = str(look.get("from", "") or "")
+            # A matching skin only of a set the list has (and never a look's); an earned one never sold
+            of_set = sets.get(str(s.get("set", "") or "")) if not look_id else None
+            earned = s.get("earned") is True
+            family = s.get("family") if s.get("family") in FAMILIES else "own"
+            if earned:
+                family = "friends"
+            elif of_set:
+                family = "matching"
+            elif family in ("friends", "matching"):
+                family = "own"
             fresh.append({
                 "id": s["id"],
                 "name": str(s.get("name") or s["id"])[:60],
                 "version": max(1, version if isinstance(version, int) else 1),
-                "family": s.get("family") if s.get("family") in FAMILIES else "own",
+                "family": family,
                 "look": look_id if _ID.match(look_id) else "",
                 "lookName": str(look.get("name", ""))[:60],
                 "lookFrom": day if _DAY.match(day) else "",
-                "kofi": kofi_of(s),
-                "lookKofi": kofi_of(look),
+                "kofi": "" if earned or of_set else kofi_of(s),
+                "lookKofi": "" if earned else kofi_of(look),
                 "about": str(s.get("about", ""))[:240],
+                "earned": earned,
+                "set": of_set["id"] if of_set else "",
+                "setName": of_set["name"] if of_set else "",
+                "setOf": of_set["of"] if of_set else 0,
+                "setKofi": of_set["kofi"] if of_set else "",
+                "setAbout": of_set["about"] if of_set else "",
             })
         nxt = None
         n = answer.get("next")
@@ -420,15 +465,17 @@ class Skins:
             return {"ok": False, "text": "This is not a code: a code has 16 letters and digits, such as ABCD-EFGH-JKLM-NPQR."}
 
         def work():
-            got = self._take_answer(code, self.server.post("redeem", code=code, owner=self.settings.get("owner"), inst=self.inst()))
+            answer = self.server.post("redeem", code=code, owner=self.settings.get("owner"), inst=self.inst())
+            got = self._take_answer(code, answer)
             names = [self.name_of(s) for s in got["added"]]
             parts = []
             if names:
-                parts.append("Yours now: " + ", ".join(names) + ".")
+                set_name = self.set_name(str(answer.get("set") or ""))
+                parts.append("Yours now: " + ", ".join(names) + (f" (the set {set_name})" if set_name else "") + ".")
             if got["credits"]:
                 parts.append(f"{got['credits']} skin{'s' if got['credits'] != 1 else ''} to choose: pick them under Skins.")
             if got["member"] == "active":
-                parts.append("Your supporter key is in place: every skin is yours.")
+                parts.append("Your supporter key is in place: every skin is yours, but Kindred, which is earned with friends.")
             elif got["member"] in ("waiting", "full", "ended"):
                 parts.append({"waiting": "Your membership's key comes in a moment; this app asks again by itself.",
                               "full": "Your membership's key is in use on all its computers.",
@@ -446,6 +493,13 @@ class Skins:
         code = next((c for c in self.settings.get("skin_credits") if c[-4:] == code_end), None)
         if not code or not _ID.match(skin_id or "") or not self.listed(skin_id):
             return {"ok": False, "text": "This skin cannot be chosen."}
+        # As the server answers (403 "set", 403 "earned"): neither is ever one of the "any 4"
+        if self.in_set(skin_id):
+            return {"ok": False, "code": "set",
+                    "text": f"{self.name_of(skin_id)} comes only with its set, a code for each friend: it can't be chosen."}
+        if self.earned(skin_id):
+            return {"ok": False, "code": "earned",
+                    "text": f"{self.name_of(skin_id)} is earned, never sold: bring three friends to ControlTogether."}
 
         def work():
             which = {"ref": code[4:]} if code.startswith("ref:") else {"code": code}
@@ -597,7 +651,7 @@ class Skins:
             if got["credits"]:
                 parts.append(f"{got['credits']} skin{'s' if got['credits'] != 1 else ''} to choose: pick them under Skins.")
             if got["member"] == "active":
-                parts.append("Your supporter key is in place: every skin is yours.")
+                parts.append("Your supporter key is in place: every skin is yours, but Kindred, which is earned with friends.")
             if got["looks"] and not parts:
                 parts.append("This purchase holds stream looks: they are for ControlTogether.")
             return {"ok": True, "text": " ".join(parts) or "It's yours here."}
@@ -665,6 +719,11 @@ class Skins:
         with self.lock:
             return next((i["name"] for i in self.items if i["id"] == skin_id), skin_id)
 
+    def set_name(self, set_id: str) -> str:
+        """A set's name, as the list has it ('' for one it doesn't)."""
+        with self.lock:
+            return next((i.get("setName") or set_id for i in self.items if set_id and i.get("set") == set_id), "")
+
     def next_skin(self) -> dict | None:
         """The next look's skin's tease, while its day is still ahead; with the days left."""
         with self.lock:
@@ -697,10 +756,18 @@ class Skins:
                     except ValueError:
                         new = False
                 bought = i["id"] in proven or i["id"] in listed
-                items.append({**i, "owned": status["valid"] or bought,
+                entry = self.files.get(i["id"])
+                earned = i.get("earned") is True or bool(entry and entry["skin"].get("earned") is True)
+                set_id = i.get("set") or ""
+                # A matching skin's item is its set's (a code for each friend), never its own; an earned one has none
+                kofi = i.get("setKofi", "") if set_id else ("" if earned else i["kofi"])
+                # Earned by the list or by its signed file: "Earned with friends", whatever family the list says
+                family = "friends" if earned else ("own" if i.get("family") == "friends" else i.get("family", "own"))
+                items.append({**i, "earned": earned, "set": set_id, "family": family,
+                              "owned": (status["valid"] and not earned) or bought,
                               "bought": bought, "here": i["id"] in self.files, "new": new,
-                              "kofiUrl": keys.kofi_item(i["kofi"]) if i["kofi"] else keys.KOFI_SHOP,
-                              "lookKofiUrl": keys.kofi_item(i["lookKofi"]) if i["lookKofi"] else ""})
+                              "kofiUrl": "" if earned else (keys.kofi_item(kofi) if kofi else keys.KOFI_SHOP),
+                              "lookKofiUrl": keys.kofi_item(i["lookKofi"]) if i["lookKofi"] and not earned and not set_id else ""})
             return {
                 "skins": items,
                 "next": self.next_skin(),

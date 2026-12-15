@@ -1,20 +1,21 @@
-# CryptoPad 0.3.7: your button presses in the stream
+# CryptoPad 0.3.8: matching skins for friends, and Kindred
 
 ### New
 
-- **Button sounds.** Your viewers hear your presses: the OBS overlay plays real recordings of
-  controller buttons in time with the picture, the same as ControlTogether's. PlayStation ones for the
-  PS5 and PS4 controller, Xbox ones for the Xbox controller, each press a little different, a fast mash
-  a soft rattle. On by default; switch them off or set their volume under **Setup › Button sounds**.
-  In OBS, tick **Control audio via OBS** in the browser source: the clicks then go into your stream,
-  with their own slider in the audio mixer, and not to your headset. CryptoPad's own window stays
-  silent, since your controller clicks in your hands already. `?sound=0` keeps one source silent.
+- **Matching, for friends.** Sets of skins that belong together, for two (5 €) or for four (9 €), as
+  in ControlTogether 1.3.0. Under **Skins** each set has its own card, which opens its item on Ko-fi:
+  one item brings a code for each of you, and every code holds the whole set. Redeem yours here or in
+  ControlTogether, and each friend picks a skin of it. A set's skin comes only with its set: it is not
+  sold on its own, and it is never one of "any 4". Included for supporters.
+- **Earned with friends: Kindred.** The controller skin of ControlTogether's Kindred set has a family
+  of its own. It is never sold, not even to supporters: bring three friends to ControlTogether, and
+  once they have played with you it is yours, and its code works in CryptoPad too. Try it on here any
+  time.
 
 ### Changed
 
-- A skin made for one of ControlTogether's looks carries its look's name, and the panel now says it
-  once: **Skin of the look of the same name**.
-- The switches under **Setup** no longer scroll the window when you click them.
+- The skins come in ControlTogether's order: From our looks, Earned with friends, Matching for
+  friends, Inspired by classics, Our own. Each family says how many of its skins are yours.
 
 ### Downloads
 
