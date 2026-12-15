@@ -260,6 +260,7 @@
             <div class="url-row"><code id="url-local"></code><button type="button" class="button small" data-copy="url-local">Copy</button></div>
           </li>
           <li>Set the size, for example <b>800 × 650</b>. The controller fits any size, keeping its shape.</li>
+          <li>Tick <b>Control audio via OBS</b>: your button presses go into the stream, with their own slider in OBS's audio mixer.</li>
           <li>Tick <b>Shutdown source when not visible</b> if you like. Done.</li>
         </ol>
         <div class="card" id="lan-card" hidden>
@@ -298,6 +299,21 @@
             <label class="switch"><input type="checkbox" id="hide-idle"><span class="switch-track"><span class="switch-thumb"></span></span></label>
           </div>
         </div>
+        <div class="card" id="sound-card">
+          <h3>Button sounds</h3>
+          <div class="row spread">
+            <p>Your stream hears your presses: real controller clicks from the overlay, in time with the picture.
+              This window stays silent, as your controller already clicks in your hands.</p>
+            <label class="switch" title="The button sounds in OBS"><input type="checkbox" id="press-sounds"><span class="switch-track"><span class="switch-thumb"></span></span></label>
+          </div>
+          <div class="row volume-row" id="press-volume-row">
+            <label for="press-volume">Volume</label>
+            <input type="range" id="press-volume" min="0" max="100" step="5" value="50">
+            <output id="press-volume-value" for="press-volume">50 %</output>
+          </div>
+          <p class="fine">In OBS, tick <b>Control audio via OBS</b> in the browser source: the clicks then go into your stream only,
+            and you don't hear them a second time.</p>
+        </div>
         <div class="card">
           <h3>A different controller per scene</h3>
           <p>Add to the address what this one source should show, whatever CryptoPad's own setting says:</p>
@@ -306,6 +322,7 @@
             <dt><code>?look=colour:Xbox (blue)</code></dt><dd>a free colour, such as <code>PS5 (nova pink)</code> or <code>PS4 (red)</code>; <code>look=skin:night-drive</code> one of your skins</dd>
             <dt><code>?hide=0</code></dt><dd>always shown, also with no controller</dd>
             <dt><code>?margin=40</code></dt><dd>room around the controller, in pixels</dd>
+            <dt><code>?sound=0</code></dt><dd>this source silent, for a second CryptoPad source in the same scene</dd>
           </dl>
         </div>
         <div class="card" id="updates-card">

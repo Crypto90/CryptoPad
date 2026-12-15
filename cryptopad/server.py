@@ -6,6 +6,10 @@
   something answer only on this computer, only to a page that carries this run's token, and only
   under the names 127.0.0.1 or localhost (no other web page or address can drive it).
 - ``/events`` streams the controller's state (server-sent events) to both.
+
+The overlay also plays the button sounds (``web/js/presssounds.js``, recordings in ``web/sounds/presses/``):
+the stream hears the presses. The panel stays silent: the controller in your hands already clicks, a copy
+would come late, and OBS's desktop audio would put it into the stream a second time.
 """
 
 from __future__ import annotations
@@ -24,8 +28,8 @@ from flask import Flask, Response, abort, jsonify, request, send_from_directory
 
 from . import VERSION, keys, paths, skinfile
 from .gamepad import IDLE, clean_map, demo_state
-from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, clean_pad_maps, colour_for,
-                       colour_name, shape_of_colour)
+from .settings import (DRAWN_FROM, SHAPE_COLOURS, SHAPES, clean_colours, clean_look, clean_pad_maps, clean_volume,
+                       colour_for, colour_name, shape_of_colour)
 
 LOCAL_ADDRESSES = ("127.0.0.1", "::1", "::ffff:127.0.0.1")
 
@@ -171,6 +175,10 @@ class Core:
         return {"kind": "colour", "shape": shape, "folder": folder, "name": colour_name(folder),
                 "follows": follows, "owned": True}
 
+    def sound(self) -> dict:
+        """The button sounds as the overlay plays them: on, and how loud (0..100)."""
+        return {"on": bool(self.settings.get("press_sounds")), "volume": self.settings.get("press_volume")}
+
     def urls(self) -> dict:
         local = f"http://127.0.0.1:{self.port}/"
         out = {"local": local, "app": f"http://127.0.0.1:{self.port}/app"}
@@ -186,6 +194,7 @@ class Core:
             "shape": s.get("shape"),
             "look": s.get("look"),
             "hideIdle": bool(s.get("hide_idle")),
+            "sound": self.sound(),
             "demo": self.demo,
             "pad": {k: self.pad.get(k) for k in ("connected", "name", "kind", "device", "chosen", "devices")},
             "error": self.error,
@@ -283,7 +292,8 @@ def create_app(core: Core) -> Flask:
     @app.get("/api/overlay")
     def overlay_settings():
         return jsonify({"shape": core.settings.get("shape"), "look": core.settings.get("look"),
-                        "hideIdle": bool(core.settings.get("hide_idle")), "pad": core.shown_pad()})
+                        "hideIdle": bool(core.settings.get("hide_idle")), "sound": core.sound(),
+                        "pad": core.shown_pad()})
 
     @app.get("/events")
     def events():
@@ -349,6 +359,16 @@ def create_app(core: Core) -> Flask:
         if changes:
             core.settings.update(**changes)
             core.hub.publish("look", {})
+            core.hub.publish("state", {})
+        # The button sounds: the overlay hears them at once, without drawing the controller anew
+        sound = {}
+        if isinstance(data.get("pressSounds"), bool):
+            sound["press_sounds"] = data["pressSounds"]
+        if "pressVolume" in data and clean_volume(data["pressVolume"], -1) >= 0:
+            sound["press_volume"] = clean_volume(data["pressVolume"])
+        if sound:
+            core.settings.update(**sound)
+            core.hub.publish("sound", core.sound())
             core.hub.publish("state", {})
         if isinstance(data.get("demo"), bool) and data["demo"] != core.demo:
             core.demo = data["demo"]

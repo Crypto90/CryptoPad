@@ -114,6 +114,16 @@ def colour_for(shape: str, colours: dict) -> tuple:
 
 SETTINGS_FILE = "settings.json"
 
+#: The button sounds' level when nobody chose one, 0..100: quiet, under the game (ControlTogether's DEFAULT_VOLUME)
+PRESS_VOLUME = 50
+
+
+def clean_volume(value, default: int = PRESS_VOLUME) -> int:
+    """A level 0..100 in steps of one; anything else the default."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return default
+    return max(0, min(100, int(round(value))))
+
 
 def new_owner_token() -> str:
     """32 random bytes in base64url: this installation, for the codes it redeems (as ControlTogether's)."""
@@ -128,6 +138,9 @@ def defaults() -> dict:
         "look": "colours",
         "colours": {"ds": "PS5", "ds4": "", "xb": ""},
         "hide_idle": True,
+        # Button sounds: the overlay plays the presses for the stream (cryptopad/web/js/presssounds.js), how loud
+        "press_sounds": True,
+        "press_volume": PRESS_VOLUME,
         "check_updates": True,
         "server": keys.LOOKS_URL,
         "supporter_key": "",
@@ -208,6 +221,8 @@ class Settings:
         if not isinstance(self.data.get("kofi_email"), str):
             self.data["kofi_email"] = ""
         self.data["kofi_linked"] = self.data.get("kofi_linked") is True
+        self.data["press_sounds"] = self.data.get("press_sounds") is not False
+        self.data["press_volume"] = clean_volume(self.data.get("press_volume"))
         self.data["pad_maps"] = clean_pad_maps(self.data.get("pad_maps"))
         try:
             self.data["port"] = max(1024, min(65535, int(self.data.get("port", 5001))))

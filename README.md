@@ -42,6 +42,9 @@ be on the same one or on a second streaming computer.
 - **Play on the console.** Your controller on this computer plays on your PS5 or PS4 over Remote
   Play, or on a ControlTogether game computer (a Steam Deck, Steam Machine, PC or Mac), controller
   only, and CryptoPad keeps drawing it in OBS.
+- **Button sounds.** Your stream hears your presses: real recordings of controller buttons, in time
+  with the picture, as in ControlTogether. On by default, with its own volume; CryptoPad's window stays
+  silent.
 - **Demo mode**: the controller plays by itself while you place it in your scene.
 - **One-click updates** on Windows, macOS and Linux.
 - A clean, transparent overlay page: one browser source, sized as you like, a different controller
@@ -141,8 +144,17 @@ code: its key then comes, and renews, by itself.
 1. In OBS, under **Sources**, click **+** and choose **Browser**.
 2. Set the **URL** to the address CryptoPad shows at the top: `http://127.0.0.1:5001/`.
 3. Give it a size, for example **800 × 650**. The controller fits any size and keeps its shape.
-4. Done. The page is transparent; the controller fades out while none is connected (you can turn
+4. Tick **Control audio via OBS**: your button presses go into the stream, with their own slider in
+   OBS's audio mixer.
+5. Done. The page is transparent; the controller fades out while none is connected (you can turn
    that off under **Setup**).
+
+**Button sounds:** the overlay plays your presses for your viewers, real controller clicks cut from
+recordings (PlayStation ones for the PS5 and PS4 controller, Xbox ones for the Xbox controller), each
+press a little different, a fast mash a soft rattle. They come from the OBS source only: CryptoPad's own window stays
+silent, since the controller in your hands clicks already. With **Control audio via OBS** ticked
+they go into the stream and not to your headset, so you don't hear your presses twice. Switch them
+off or set their volume under **Setup › Button sounds** (on by default, at 50 %).
 
 **OBS on a second computer:** use the network address under **Setup**, for example
 `http://192.168.1.20:5001/`.
@@ -156,6 +168,7 @@ code: its key then comes, and renews, by itself.
 | `?look=skin:night-drive` | one of your skins |
 | `?hide=0` | always shown, also with no controller connected |
 | `?margin=40` | room around the controller, in pixels |
+| `?sound=0` | this source silent, for a second CryptoPad source in the same scene |
 
 CryptoPad 0.2's names still work too, for example `?skin=Xbox (dracula)`.
 
@@ -313,6 +326,27 @@ controller pictures keep their own notice
 designs © CrazyGrape 2021, CC BY 3.0 US). The general designs of the controllers and their logos
 belong to Sony Interactive Entertainment and Microsoft. The controller skins are the project's
 artwork, downloaded at run time and licensed by the text inside each file, not by CryptoPad's licence.
+
+The button sounds ([`cryptopad/web/sounds/presses/`](./cryptopad/web/sounds/presses/), the same
+files as ControlTogether's) are cut from real recordings of controllers, each in the public domain
+(Creative Commons 0 1.0) on Freesound. Thanks to their authors:
+
+- [Freesound #235536](https://freesound.org/people/simosco/sounds/235536/) "game controller.wav" by simosco
+- [Freesound #344658](https://freesound.org/people/daymonjlong/sounds/344658/) "Button Press.mp3" by daymonjlong
+- [Freesound #497116](https://freesound.org/people/danlucaz/sounds/497116/) "Xbox 360 Analogue Stick Click" by danlucaz
+- [Freesound #499076](https://freesound.org/people/16FPanskaVyskocil_Tom/sounds/499076/) "Touchpad, clicking.wav" by 16FPanskaVyskocil_Tom
+- [Freesound #561011](https://freesound.org/people/TurboFool/sounds/561011/) "Xbox One Controller Button Mashing" by TurboFool
+- [Freesound #569883](https://freesound.org/people/JM0ra/sounds/569883/) "PS dualshock controller (x, trigger, touch pad, share, analog, d pad)_mus152.wav" by JM0ra
+- [Freesound #572970](https://freesound.org/people/bonesawmgraw/sounds/572970/) "Fast Xbox One Controller Click_A01.wav" by bonesawmgraw
+- [Freesound #572971](https://freesound.org/people/bonesawmgraw/sounds/572971/) "Fast PS5 Controller Click_A01.wav" by bonesawmgraw
+- [Freesound #611108](https://freesound.org/people/5ro4/sounds/611108/) "gamepad controller buttons triggers bumpers joysticks.wav" by 5ro4
+- [Freesound #842542](https://freesound.org/people/chikunmaster/sounds/842542/) "DSi D-pad pressing" by chikunmaster
+- [Freesound #871190](https://freesound.org/people/cb9382/sounds/871190/) "Controller Stick Button" by cb9382
+- [Freesound #876219](https://freesound.org/people/cb9382/sounds/876219/) "PS3 Controller - Stick button" by cb9382
+- [Freesound #876220](https://freesound.org/people/cb9382/sounds/876220/) "PS3 Controller - Trigger button" by cb9382
+- [Freesound #876221](https://freesound.org/people/cb9382/sounds/876221/) "PS3 Controller - ✕□△◯ buttons" by cb9382
+
+[`SOURCES.md`](./cryptopad/web/sounds/presses/SOURCES.md) there lists them with their checksums.
 
 **controltogether-pad**, the Remote Play program CryptoPad's builds carry, is not part of CryptoPad's
 code. It is a separate program from ControlTogether under the GNU AGPL 3.0 (with an OpenSSL
