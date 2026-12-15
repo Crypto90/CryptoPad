@@ -7,6 +7,9 @@ const $ = (id) => document.getElementById(id);
 
 const FAMILIES = [
   { key: 'look', title: 'From our looks', note: 'Each in the spirit of one of ControlTogether\'s stream looks, named like it and out on the same day. A new one comes every Friday.' },
+  // As ControlTogether's Settings › Controller skins has them (gui/src/qml/settings/SkinsPage.qml)
+  { key: 'friends', title: 'Earned with friends', note: 'Never sold, not even to supporters: the controller skin of the Kindred set, yours with all of the set once three friends you invited to ControlTogether have played with you.' },
+  { key: 'matching', title: 'Matching, for friends', note: 'Sets of skins that belong together, for two or for four. One item brings a code for each of you, and every code holds the whole set: each picks a skin of it, and you match in every session.' },
   { key: 'classic', title: 'Inspired by classics', note: 'Real controllers and colours of their time, never copied: our own names, no logos.' },
   { key: 'own', title: 'Our own', note: 'Materials no controller is made of.' },
 ];
@@ -99,6 +102,33 @@ function skinById(id) {
   return S ? S.skins.find((s) => s.id === id) : null;
 }
 
+/** A matching skin: one of a set, had only with its set (a code for each friend). */
+function inSet(skin) {
+  return !!skin && !!skin.set;
+}
+
+/** Earned, never sold (Kindred): no price, never chosen, a supporter's only by its code. */
+function earned(skin) {
+  return !!skin && skin.earned === true;
+}
+
+/** A skin the "any 4" credits may pick: neither a set's nor an earned one (the server refuses both). */
+function choosable(skin) {
+  return !!skin && !skin.owned && !inSet(skin) && !earned(skin);
+}
+
+/** A set's price on Ko-fi, as the shop has it: 5 € for two, 9 € for four. */
+function setPrice(of) {
+  return of === 4 ? '9 €' : '5 €';
+}
+
+/** The on-stage button of a set's item: both, or all four, of the set. */
+function setBuyText(of) {
+  return (of === 4 ? 'All four · ' : 'Both · ') + setPrice(of) + ' on Ko-fi';
+}
+
+const EARN_TEXT = 'Earned, never sold: invite three friends to ControlTogether, and once they have played with you, it is yours.';
+
 // ------------------------------------------------------------------ the stage
 
 function fitStage() {
@@ -133,11 +163,20 @@ function renderTrying() {
   $('stage').classList.toggle('is-trying', !!skin);
   if (!skin) return;
   $('trying-title').textContent = 'Trying on ' + skin.name;
-  $('trying-text').textContent = 'Not yours yet: OBS keeps showing your own look.';
-  const actions = [h('a', { class: 'button kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: '3 € on Ko-fi' })];
-  if (skin.lookKofiUrl) actions.push(h('a', { class: 'button', href: skin.lookKofiUrl, target: '_blank', rel: 'noopener', text: 'With its look 5 €' }));
+  const actions = [];
+  if (earned(skin)) {
+    $('trying-text').textContent = 'Not yours yet: OBS keeps showing your own look. ' + EARN_TEXT;
+  } else if (inSet(skin)) {
+    $('trying-text').textContent = `Not yours yet: OBS keeps showing your own look. It comes with its set ${skin.setName}: `
+      + (skin.setOf === 4 ? 'four codes, one for you and three to give.' : 'two codes, one for you and one to give.');
+    actions.push(h('a', { class: 'button kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: setBuyText(skin.setOf) }));
+  } else {
+    $('trying-text').textContent = 'Not yours yet: OBS keeps showing your own look.';
+    actions.push(h('a', { class: 'button kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: '3 € on Ko-fi' }));
+    if (skin.lookKofiUrl) actions.push(h('a', { class: 'button', href: skin.lookKofiUrl, target: '_blank', rel: 'noopener', text: 'With its look 5 €' }));
+  }
   const credit = S.credits[0];
-  if (credit) actions.push(h('button', { class: 'button primary', type: 'button', text: 'Choose with your code', onclick: () => chooseSkin(skin) }));
+  if (credit && choosable(skin)) actions.push(h('button', { class: 'button primary', type: 'button', text: 'Choose with your code', onclick: () => chooseSkin(skin) }));
   actions.push(h('button', { class: 'button ghost', type: 'button', text: 'Back to mine', onclick: () => tryOn('') }));
   $('trying-actions').replaceChildren(...actions);
 }
@@ -306,6 +345,15 @@ function skinCard(skin, shape) {
   if (skin.owned) {
     actions = h('button', { class: 'button small' + (inUse ? ' on' : ' primary'), type: 'button', disabled: inUse || !skin.here,
       text: inUse ? 'In use' : 'Use', onclick: (e) => { e.stopPropagation(); useLook(look); } });
+  } else if (earned(skin)) {
+    // Never sold: no price, no choice; how it is earned
+    actions = h('span', { class: 'card-tag earn', text: 'Try it on · bring 3 friends' });
+  } else if (inSet(skin)) {
+    // Only with its set: the set's item, a code for each friend
+    actions = h('span', { class: 'buy' },
+      h('a', { class: 'button small kofi', href: skin.kofiUrl, target: '_blank', rel: 'noopener', text: setBuyText(skin.setOf),
+        title: `${skin.setName}: ${setPrice(skin.setOf)} on Ko-fi, a code for each of you, every code the whole set.`,
+        onclick: (e) => e.stopPropagation() }));
   } else if (credit) {
     actions = h('button', { class: 'button small primary', type: 'button', text: 'Choose with your code',
       onclick: (e) => { e.stopPropagation(); chooseSkin(skin); } });
@@ -318,7 +366,7 @@ function skinCard(skin, shape) {
   }
   // Its look's name only where it differs from its own: a look's skin is called like its look
   const sub = skin.family === 'look' && skin.lookName && skin.lookName !== skin.name ? 'From ' + skin.lookName
-    : (skin.about || (skin.family === 'look' ? 'Skin of the look of the same name' : ''));
+    : (skin.about || (skin.family === 'look' ? 'Skin of the look of the same name' : inSet(skin) ? 'Of the set ' + skin.setName : ''));
   return h('div', {
     class: 'pick skin' + (inUse ? ' in-use' : '') + (skin.owned ? ' owned' : ''),
     tabindex: '0', role: 'button', title: skin.about || skin.name,
@@ -327,9 +375,47 @@ function skinCard(skin, shape) {
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); } },
   }, pic, h('div', { class: 'card-foot column' },
     h('div', { class: 'card-line' }, h('span', { class: 'card-name', text: skin.name }),
-      skin.owned ? h('span', { class: 'pill pill-own small', text: skin.bought ? 'Yours' : 'Supporter' }) : null),
+      skin.owned ? h('span', { class: 'pill pill-own small', text: earned(skin) ? 'Earned' : skin.bought ? 'Yours' : 'Supporter' }) : null),
     h('span', { class: 'card-sub', text: sub }),
     actions));
+}
+
+/**
+ * A set of matching skins, as ControlTogether's Controller skins draws it: its skins side by side, For two
+ * or For four, and its one item on Ko-fi, a code for each friend (never a single skin's item).
+ */
+function setCard(set, shape) {
+  const all = set.members.every((m) => m.owned);
+  const pic = h('div', { class: 'card-pic set-pic' + (set.members.length > 2 ? ' four' : '') },
+    ...set.members.map((m, i) => {
+      if (!m.here) return null;
+      const img = h('img', { src: `/sprite/${encodeURIComponent(m.id)}/${m.version}/${shape}/rest.svg`, alt: '', loading: 'lazy', decoding: 'async' });
+      img.style.setProperty('--i', String(i - (set.members.length - 1) / 2));  // its place in the pair or the hand
+      return img;
+    }),
+    h('span', { class: 'ribbon', text: set.of === 4 ? 'For four' : 'For two' }));
+  const price = S.supporter.valid || all
+    ? `Yours · to give: ${setPrice(set.of)} for ${set.of === 4 ? 'four' : 'two'} codes`
+    : `${setPrice(set.of)} · a code for you, ${set.of === 4 ? 'three' : 'one'} to give`;
+  return h('a', {
+    class: 'pick set', href: set.url, target: '_blank', rel: 'noopener',
+    title: `${set.name}: ${setPrice(set.of)} on Ko-fi. One item brings a code for each of you, every code the whole set.`,
+  }, pic, h('div', { class: 'card-foot column' },
+    h('div', { class: 'card-line' }, h('span', { class: 'card-name', text: set.name }),
+      all ? h('span', { class: 'pill pill-own small', text: S.supporter.valid && !set.members.some((m) => m.bought) ? 'Supporter' : 'Yours' }) : null),
+    h('span', { class: 'card-sub', text: set.about || set.members.map((m) => m.name).join(' · ') }),
+    h('span', { class: 'button small kofi set-buy', text: price })));
+}
+
+/** The sets of a list of skins, in the list's order: [{set, name, of, url, about, members}]. */
+function setsOf(list) {
+  const out = new Map();
+  for (const s of list) {
+    if (!inSet(s)) continue;
+    if (!out.has(s.set)) out.set(s.set, { set: s.set, name: s.setName || s.set, of: s.setOf || 2, url: s.kofiUrl, about: s.setAbout || '', members: [] });
+    out.get(s.set).members.push(s);
+  }
+  return [...out.values()];
 }
 
 function renderOffer() {
@@ -337,7 +423,7 @@ function renderOffer() {
   if (S.supporter.valid) {
     box.replaceChildren(h('div', { class: 'offer-text' },
       h('h2', { text: 'Every skin is yours' }),
-      h('p', { text: `Thank you for supporting the project! Your key runs until ${S.supporter.until}: every skin, also each new Friday's, is yours in CryptoPad and in ControlTogether.` })));
+      h('p', { text: `Thank you for supporting the project! Your key runs until ${S.supporter.until}: every skin, also each new Friday's, is yours in CryptoPad and in ControlTogether. Only Kindred is earned, with friends.` })));
     box.classList.add('supporter');
     return;
   }
@@ -345,7 +431,7 @@ function renderOffer() {
   box.replaceChildren(
     h('div', { class: 'offer-text' },
       h('h2', { text: 'Controller skins' }),
-      h('p', { text: 'Every skin covers the PS5, the PS4 and the Xbox controller. 3 € each on Ko-fi and yours for good, any four of your choice 9 €, or every one while you\'re a supporter. Bought one for ControlTogether? The same code works here.' })),
+      h('p', { text: 'Every skin covers the PS5, the PS4 and the Xbox controller. 3 € each on Ko-fi and yours for good, any four of your choice 9 €, matching sets for friends 5 € for two and 9 € for four, or every one while you\'re a supporter. Bought one for ControlTogether? The same code works here.' })),
     h('div', { class: 'offer-actions' },
       h('button', { class: 'button primary', type: 'button', text: 'Redeem a code', onclick: () => showTab('purchases', 'code') }),
       h('a', { class: 'button', href: S.links.anyFour, target: '_blank', rel: 'noopener', text: 'Any 4 for 9 €' }),
@@ -355,7 +441,7 @@ function renderOffer() {
 function renderCredits() {
   $('credits').replaceChildren(...S.credits.map((c) => h('div', { class: 'credit' },
     h('strong', { text: c.left === 1 ? 'One skin to choose' : c.left + ' skins to choose' }),
-    h('span', { text: `From your code ending in ${c.code}. Pick any skin below that is not yours yet: try it on first, then "Choose with your code". A choice is for good, in both apps.` }))));
+    h('span', { text: `From your code ending in ${c.code}. Pick any skin below that is not yours yet: try it on first, then "Choose with your code". A choice is for good, in both apps. Matching skins come only with their set, and Kindred is earned.` }))));
 }
 
 function renderSkins() {
@@ -364,15 +450,18 @@ function renderSkins() {
   const blocks = [];
   for (const fam of FAMILIES) {
     const list = S.skins.filter((s) => s.family === fam.key);
-    const cards = list.map((s) => skinCard(s, shape));
-    if (fam.key === 'look' && S.next) cards.unshift(teaserCard(S.next));
-    if (!cards.length) continue;
+    // Matching skins by their set, a row each: the set first (its item: a code for each friend), then its skins
+    const grids = fam.key === 'matching'
+      ? setsOf(list).map((set) => h('div', { class: 'grid skins set-row' }, setCard(set, shape), ...set.members.map((s) => skinCard(s, shape))))
+      : [h('div', { class: 'grid skins' }, ...list.map((s) => skinCard(s, shape)))];
+    if (fam.key === 'look' && S.next) grids[0].prepend(teaserCard(S.next));
+    if (!grids.some((g) => g.children.length)) continue;
     const owned = list.filter((s) => s.owned).length;
     blocks.push(h('section', { class: 'family' },
       h('div', { class: 'section-head' },
-        h('h2', {}, fam.title, h('span', { class: 'count', text: S.supporter.valid ? `${list.length}, all yours` : `${owned} of ${list.length} yours` })),
+        h('h2', {}, fam.title, h('span', { class: 'count', text: owned === list.length && list.length ? (list.length === 1 ? 'yours' : `${list.length}, all yours`) : `${owned} of ${list.length} yours` })),
         h('p', { text: fam.note })),
-      h('div', { class: 'grid skins' }, cards)));
+      ...grids));
   }
   if (!blocks.length) {
     blocks.push(h('div', { class: 'empty' },
@@ -1176,12 +1265,14 @@ function showWeekly() {
   $('weekly-title').textContent = skin.name;
   $('weekly-pic').replaceChildren(h('img', {
     src: `/sprite/${encodeURIComponent(skin.id)}/${skin.version}/${shapeNow()}/rest.svg`, alt: skin.name }));
-  const from = skin.family !== 'look' || !skin.lookName ? ''
+  // Kindred's look is earned too, never a week's new look: no such words for it
+  const from = skin.family !== 'look' || !skin.lookName || earned(skin) ? ''
     : skin.lookName === skin.name ? 'Made for this week\'s new stream look in ControlTogether, and named like it. '
       : `In the spirit of ${skin.lookName}, this week's new stream look in ControlTogether. `;
   $('weekly-text').textContent = from + (skin.owned
-    ? (supporter ? 'Included for you as a supporter.' : 'It is yours.')
-    : 'Try it on here: OBS keeps your own look. 3 € on Ko-fi, or included for supporters.');
+    ? (earned(skin) ? 'You earned it.' : supporter && !skin.bought ? 'Included for you as a supporter.' : 'It is yours.')
+    : earned(skin) ? 'Try it on here: OBS keeps your own look. ' + EARN_TEXT + ' Its code from ControlTogether works here too.'
+      : 'Try it on here: OBS keeps your own look. 3 € on Ko-fi, or included for supporters.');
   $('weekly-yes').textContent = skin.owned ? 'Use it' : 'Try it on';
   const d = $('weekly-dialog');
   d.addEventListener('close', () => {

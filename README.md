@@ -94,6 +94,11 @@ covers the PS5, the PS4 and the Xbox controller, so it follows whichever you hol
   on the same day. A new look, and with it a new skin, comes **every Friday**. CryptoPad shows next
   Friday's as a blurred tease, and the new one appears by itself on its day, with a window that
   shows it once: **Try it on** there, or **Not now**.
+- **Earned with friends**: **Kindred**, the controller skin of ControlTogether's Kindred set. Never
+  sold, not even to supporters: it is yours once three friends you invited to ControlTogether have
+  played with you, and then in CryptoPad too.
+- **Matching, for friends**: sets of skins that belong together, for two or for four. One item brings
+  a code for each of you, and every code holds the whole set: each picks a skin of it, and you match.
 - **Inspired by classics**: real controllers and colours of their time, never copied: our own names,
   no logos.
 - **Our own**: materials no controller is made of.
@@ -106,8 +111,9 @@ covers the PS5, the PS4 and the Xbox controller, so it follows whichever you hol
 | :--- | :--- | :--- |
 | **One skin** | 3 € on Ko-fi | Yours for good. Each skin card opens its Ko-fi item. |
 | **A look with its skin** | 5 € on Ko-fi | ControlTogether's stream look and its skin in one code. |
-| **Any 4 of your choice** | 9 € on Ko-fi | Pick them in CryptoPad or ControlTogether, one by one, whenever you like. |
-| **Supporter** | from 4 € a month | Every skin, also each new one, while you support the project. |
+| **Any 4 of your choice** | 9 € on Ko-fi | Pick them in CryptoPad or ControlTogether, one by one, whenever you like. Never a matching skin or Kindred. |
+| **A matching set** | 5 € for two, 9 € for four | A code for each friend, every code the whole set. The set's card opens its Ko-fi item; its skins come only with it. |
+| **Supporter** | from 4 € a month | Every skin, also each new one, while you support the project; all but Kindred, which is earned. |
 
 Enter the code from your order's e-mail under **Supporter & purchases › Bought on Ko-fi**. A supporter
 pastes the supporter key from ControlTogether (Settings › Supporter), or redeems the membership's

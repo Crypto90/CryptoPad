@@ -69,7 +69,7 @@ def check_key(text: str, public_key: str = keys.SUPPORTER_PUBLIC_KEY, now: float
     if expires <= (time.time() if now is None else now):
         out.update(state="expired", text=f"This key ran out on {until}. A new one comes with your next support.")
         return out
-    out.update(state="valid", valid=True, text=f"Thank you! You are a supporter until {until}: every skin is yours.")
+    out.update(state="valid", valid=True, text=f"Thank you! You are a supporter until {until}: every skin is yours, but Kindred, which is earned with friends.")
     return out
 
 
