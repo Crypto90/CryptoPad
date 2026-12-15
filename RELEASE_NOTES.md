@@ -1,18 +1,20 @@
-# CryptoPad 0.3.6: your Ko-fi purchases without codes
+# CryptoPad 0.3.7: your button presses in the stream
 
 ### New
 
-- **Your Ko-fi e-mail.** Under **Supporter & purchases › Your Ko-fi e-mail**, link the address you pay
-  with on Ko-fi: a number of six digits comes to it once, you type it in, and what you bought shows up
-  there without a code, on a new computer too, and whatever you buy later. No account, no password: only
-  this computer knows the address. **Use it here** takes a purchase onto this computer (it counts as one
-  of the code's six places, as redeeming does), **Unlink** forgets the address. The same link works in
-  ControlTogether, where you can also give a purchase to a friend.
+- **Button sounds.** Your viewers hear your presses: the OBS overlay plays real recordings of
+  controller buttons in time with the picture, the same as ControlTogether's. PlayStation ones for the
+  PS5 and PS4 controller, Xbox ones for the Xbox controller, each press a little different, a fast mash
+  a soft rattle. On by default; switch them off or set their volume under **Setup › Button sounds**.
+  In OBS, tick **Control audio via OBS** in the browser source: the clicks then go into your stream,
+  with their own slider in the audio mixer, and not to your headset. CryptoPad's own window stays
+  silent, since your controller clicks in your hands already. `?sound=0` keeps one source silent.
 
 ### Changed
 
-- A purchase with one skin to choose reads **One controller skin of your choice**.
-- **Remove this computer from my purchases** also unlinks your Ko-fi e-mail here.
+- A skin made for one of ControlTogether's looks carries its look's name, and the panel now says it
+  once: **Skin of the look of the same name**.
+- The switches under **Setup** no longer scroll the window when you click them.
 
 ### Downloads
 
